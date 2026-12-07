@@ -138,6 +138,7 @@ async function reload(){
   SB.from("chat").select("*").eq("room_code",code).order("id"),
   SB.from("secrets").select("uid,role").eq("room_code",code),
   SB.from("private_results").select("*").eq("room_code",code)]);
+ if(r.error)flash("Database error: "+r.error.message+". Run the voting patches in Supabase.");
  room=r.data;if(!room)return;
  if(p.error)flash("Database error: "+p.error.message);
  players=p.data||[];logs=l.data||[];chats=c.data||[];secrets=s.data||[];res=pr.data||[];
