@@ -1,0 +1,13 @@
+{
+  "name": "mafia-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mafia: online multiplayer social deduction game (static site + Supabase)",
+  "scripts": {
+    "dev": "serve .",
+    "start": "serve ."
+  },
+  "devDependencies": {
+    "serve": "14.2.4"
+  }
+}
