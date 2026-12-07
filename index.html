@@ -65,8 +65,32 @@ label.row{display:flex;gap:12px;align-items:center;min-height:46px}label.row inp
 .rvn{font-size:3rem;line-height:1.1;text-align:center;margin:10px 0;text-shadow:0 0 30px #c0262f88;word-break:break-word}.rvr{font-size:1.3rem;color:var(--gold)}
 .ptc{position:absolute;inset:0;overflow:hidden;pointer-events:none}.ptc i{position:absolute;bottom:-8px;width:4px;height:4px;border-radius:50%;background:var(--gold);opacity:.5;animation:ptc 5s linear infinite}@keyframes ptc{to{transform:translateY(-60vh);opacity:0}}
 @media(prefers-reduced-motion:reduce){.cdn.pop,.rv,.ptc i{animation:none}}
+#vic{display:none;position:fixed;inset:0;z-index:120;overflow-y:auto;overflow-x:hidden;background:#05040a;animation:vfade 1s ease-out both}#vic.on{display:block}
+@keyframes vfade{from{opacity:0}to{opacity:1}}
+.vbg{position:fixed;inset:0;animation:vbg 14s ease-in-out infinite alternate}@keyframes vbg{to{transform:scale(1.15)}}
+.village .vbg{background:radial-gradient(ellipse at 50% 15%,#e0b95866,transparent 55%),radial-gradient(ellipse at 50% 100%,#2f8a5a88,transparent 60%),#07120d}
+.mafia .vbg{background:radial-gradient(ellipse at 50% 20%,#c0262f77,transparent 55%),radial-gradient(ellipse at 50% 110%,#5a0a12,transparent 65%),#060205}
+.jester .vbg{background:radial-gradient(ellipse at 50% 20%,#a864ff66,transparent 55%),radial-gradient(ellipse at 50% 100%,#d4b06a55,transparent 60%),#0c0714}
+.fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}.fx i{position:absolute;display:block}
+.cf{top:-12px;width:8px;height:14px;border-radius:2px;opacity:.85;animation:cf 5s linear infinite}@keyframes cf{to{transform:translateY(105vh) rotate(540deg)}}
+.em{bottom:-8px;width:4px;height:4px;border-radius:50%;background:#ff5a3c;box-shadow:0 0 8px #ff5a3c;animation:em 7s linear infinite}@keyframes em{to{transform:translateY(-100vh) translateX(30px);opacity:0}}
+.sm{bottom:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(#7a101899,transparent 70%);filter:blur(18px);animation:sm 14s ease-in-out infinite}@keyframes sm{50%{transform:translate(40px,-45vh) scale(1.4)}100%{transform:translateY(-80vh) scale(1.6);opacity:0}}
+.vc{position:relative;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 56px) 18px 60px;text-align:center}
+.vm{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:5;background:#ffffff18;border:0;border-radius:99px;min-width:48px;min-height:48px;font-size:1.2rem;color:var(--ink)}
+.rv2{opacity:0;animation:rvx .9s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}@keyframes rvx{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:none}}
+.vt{font-size:clamp(2.6rem,13vw,4.6rem);line-height:1;margin:8px 0;letter-spacing:.04em;animation-name:vt}@keyframes vt{from{opacity:0;transform:scale(1.5);filter:blur(14px);letter-spacing:.3em}to{opacity:1;transform:none;filter:none;letter-spacing:.04em}}
+.village .vt{color:#f6e3a8;text-shadow:0 0 36px #d4b06a,0 0 80px #2f8a5a}.mafia .vt{color:#ff4b57;text-shadow:0 0 36px #c0262f,0 0 90px #7a1018}.jester .vt{color:#e7c8ff;text-shadow:0 0 36px #a864ff}
+.vk{letter-spacing:.3em;font-size:.85rem;color:var(--gold)}.vs{font-size:1.2rem;font-style:italic;margin-bottom:22px}.vl{letter-spacing:.2em;text-transform:uppercase;font-size:.85rem;color:var(--mute);margin:26px 0 10px}
+.wg,.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.sg{grid-template-columns:1fr 1fr 1fr}
+.wc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border-radius:var(--r);background:#ffffff12;border:1px solid #ffffff33;box-shadow:0 0 28px #d4b06a33}.mafia .wc{box-shadow:0 0 28px #c0262f55}
+.sc{padding:14px 6px;border-radius:var(--r);background:#ffffff0d;border:1px solid #ffffff1f}.sc b{display:block;font-size:1.5rem}.sc small{color:var(--mute)}
+.vbtn{display:block;width:100%;min-height:62px;margin:12px 0;border:0;border-radius:16px;background:linear-gradient(#e2b95e,#b88a34);color:#1a1205;font:700 1.15rem/1 inherit;letter-spacing:.12em;transition:transform .15s,box-shadow .2s,filter .2s;box-shadow:0 6px 24px #d4b06a44}
+.vbtn.alt{background:#ffffff14;color:var(--ink);box-shadow:none;border:1px solid #ffffff40}
+.vbtn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.1)}.vbtn:active:not(:disabled){transform:scale(.97)}
+#vic.still .rv2,#vic.still,#vic.still .vt{animation:none;opacity:1;transform:none;filter:none}
+@media(prefers-reduced-motion:reduce){.rv2,#vic .vt,.vbg,.cf,.em,.sm{animation:none;opacity:1;transform:none;filter:none}.fx{display:none}}
 </style></head><body data-phase="lobby">
-<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div>
+<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="vic" role="dialog" aria-label="Game over"></div>
 <div id="app"><header id="hd"></header><div id="steps" class="steps"></div><main id="screen"><div class="spin" role="status" aria-label="Loading"></div></main><section id="chatwrap" class="hide"></section></div>
 <script>
 const show=m=>{const s=document.getElementById("screen");if(s&&s.querySelector(".spin")||!s.innerHTML.trim())s.innerHTML='<h1>Something went wrong</h1><p class="panel">'+String(m).replace(/</g,"&lt;")+'</p>'};
@@ -149,7 +173,7 @@ async function reload(){
 }
 async function refresh(){
  await reload();if(!room)return;
- if(prev!==null&&room.phase!==prev){sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=room.phase;else cine(room.phase)}}
+ if(prev!==null&&room.phase!==prev){if(room.phase==="over")vAnim=true;sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=room.phase;else cine(room.phase)}}
  if(room.phase==="lobby"){acted={};voted={};intro={}}
  prev=room.phase;
  const key=[room.phase,room.round,room.winner,room.votes_in,room.reveal_at,players.map(p=>p.uid+p.alive+p.connected).join(),logs.length,res.length,secrets.length,mates.length].join("|");
@@ -172,8 +196,36 @@ async function tickTimer(){
  if(room.phase_ends&&due&&Date.now()-lastPoke>2500&&canPoke()){await maybePoke();refresh()}
 }
 
+/* ---------- cinematic victory (all data comes from server state: room.winner, secrets, players, logs) ---------- */
+function hideVictory(){const v=$("vic");if(v.className){v.className="";v.innerHTML="";document.body.style.overflow=""}}
+function fx(w){const n=w==="mafia"?16:46,C=w==="village"?["#d4b06a","#6fbf93","#f1eadc","#e8c97a"]:["#c58cff","#d4b06a","#ff7ac3"];
+ return Array.from({length:n},(_,i)=>{const L=(i*53+11)%100,D=(i%9)*.6;
+  if(w==="mafia")return i<8?`<i class="sm" style="left:${(i*37)%90}%;animation-delay:${D}s"></i>`:`<i class="em" style="left:${L}%;animation-delay:${D}s"></i>`;
+  return`<i class="cf" style="left:${L}%;background:${C[i%C.length]};animation-delay:${D}s;animation-duration:${4+(i%4)}s"></i>`}).join("")}
+function showVictory(){
+ const v=$("vic"),w=room.winner,key=code+"|"+(logs[0]?.id),play=vAnim&&vKey!==key;vKey=key;
+ if(play){vAnim=false;sfx("win_"+(w==="village"?"town":w))}
+ const good=r=>["villager","detective","doctor"].includes(r),role=p=>secrets.find(s=>s.uid===p.uid)?.role,isW=p=>w==="mafia"?role(p)==="mafia":w==="jester"?role(p)==="jester":good(role(p));
+ let win=players.filter(p=>isW(p)&&p.alive);if(!win.length)win=players.filter(isW);
+ const T={village:["TOWN WINS!","The village survived the night."],mafia:["MAFIA WINS!","The shadows have taken the town."],jester:["JESTER WINS!","The fool had the last laugh."]}[w]||["GAME OVER",""];
+ const F={village:"Town",mafia:"Mafia",jester:"Jester"}[w]||"?",al=players.filter(p=>p.alive).length,vr=logs.filter(l=>l.kind==="voted_out"||l.kind==="tie").length;
+ const B=2.5+win.length*.35+.5,st=[["Players",players.length],["Winner",F],["Survivors",al],["Eliminated",players.length-al],["Voting rounds",vr],["Rounds played",room.round]];
+ const rc=p=>{const r=ROLES[role(p)];return r?`${r[2]} ${r[0]}`:"?"},h=isHost();
+ v.className="on "+w+(play?"":" still");document.body.style.overflow="hidden";
+ v.innerHTML=`<div class="vbg"></div><div class="fx" aria-hidden="true">${fx(w)}</div>
+ <button class="vm" onclick="toggleSound()" aria-label="Sound ${snd?"on":"off"}">${snd?"🔊":"🔇"}</button>
+ <div class="vc"><p class="vk rv2" style="--d:.7s">${esc(F.toUpperCase())} VICTORY</p><h1 class="vt rv2" style="--d:.9s">${T[0]}</h1><p class="vs rv2" style="--d:1.8s">${T[1]}</p>
+ <p class="vl rv2" style="--d:2.2s">${w==="mafia"?"Surviving Mafia":w==="jester"?"The winner":"Surviving innocents"}</p>
+ <div class="wg">${win.map((p,i)=>`<div class="wc rv2" style="--d:${2.5+i*.35}s"><span class="av" style="background:hsl(${hue(p.name)} 45% 32%)">${esc((p.name[0]||"?").toUpperCase())}</span><b>${esc(p.name)}</b><small>${rc(p)}</small></div>`).join("")}</div>
+ <p class="vl rv2" style="--d:${B}s">Match summary</p>
+ <div class="sg">${st.map((x,i)=>`<div class="sc rv2" style="--d:${B+.1+i*.15}s"><b>${esc(x[1])}</b><small>${x[0]}</small></div>`).join("")}</div>
+ <div class="panel rv2" style="--d:${B+1.1}s"><h2>All roles</h2>${players.map(p=>`<p class="${p.alive?"":"x"}">${esc(p.name)} <span class="mute">${rc(p)}${p.alive?"":" (eliminated)"}</span></p>`).join("")}</div>
+ <div class="rv2" style="--d:${B+1.5}s"><button class="vbtn" onclick="playAgain()" ${h?"":"disabled"}>PLAY AGAIN</button><button class="vbtn alt" onclick="rematch()" ${h?"":"disabled"}>RETURN TO LOBBY</button>
+ ${h?"":'<p class="mute c small">Waiting for the host to choose. You will be moved automatically.</p><button class="ghost" onclick="leave()">Leave room</button>'}</div></div>`;
+}
+async function playAgain(){if(await call("rematch",{c:code}))await call("start_game",{c:code});refresh()}
 /* ---------- result reveal: shown for 4s after the vote is tallied, timed from the server log timestamp ---------- */
-let revT=null,pendingCine=null;
+let revT=null,pendingCine=null,vAnim=false,vKey=null;
 function rev(){if(!room||!["night","over"].includes(room.phase))return null;const l=[...logs].reverse().find(x=>x.kind==="voted_out"||x.kind==="tie");
  return l&&l.round===(room.phase==="night"?room.round-1:room.round)&&(sNow()-new Date(l.created_at))/1000<4?l:null}
 function armReveal(){const l=rev();if(!l||revT)return;sfx("reveal");const ms=Math.max(200,4000-(sNow()-new Date(l.created_at)));
@@ -189,7 +241,7 @@ function cine(k){
  sfx(k);setTimeout(()=>{e.className=""},2700);
 }
 function tn(f,t,d,v=.07){const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,AC.currentTime+t);g.gain.linearRampToValueAtTime(v,AC.currentTime+t+.1);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t+d);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+d+.1)}
-function sfx(k){if(!snd||!AC)return;try{(k==="night"?[220,165,123,98]:k==="reveal"?[131,98]:[262,330,392,523]).forEach((f,i)=>tn(f,i*.55,1.1))}catch(e){}}
+function sfx(k){if(!snd||!AC)return;try{(({night:[220,165,123,98],reveal:[131,98],win_town:[392,494,587,784,988],win_mafia:[110,104,98,73],win_jester:[523,659,523,784]})[k]||[262,330,392,523]).forEach((f,i)=>tn(f,i*.55,1.1))}catch(e){}}
 function cdTick(n){if(snd&&AC)try{tn(n>1?330:523,0,.3)}catch(e){}}
 function toggleSound(){snd=!snd;if(snd&&!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(snd)sfx("day");render()}
 
@@ -211,7 +263,10 @@ function render(){
  if(!room)return;const ph=room.phase;document.body.dataset.phase=ph;
  $("hd").innerHTML=head();
  $("steps").innerHTML=["night","day","voting"].includes(ph)?[["night","Night "+room.round],["day","Day"],["voting","Vote"]].map(x=>`<span class="${x[0]===ph?"on":""}">${x[1]}</span>`).join(""):"";
- const rl=rev();$("screen").innerHTML=rl?resultView(rl):({lobby,night,day,voting,over})[ph]();armReveal();
+ const rl=rev();
+ if(ph==="over"&&!rl){showVictory();renderChat();return}
+ hideVictory();
+ $("screen").innerHTML=rl?resultView(rl):({lobby,night,day,voting,over})[ph]();armReveal();
  if(ph==="lobby")qr();
  renderChat();tickTimer();
 }
