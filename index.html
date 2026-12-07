@@ -89,8 +89,16 @@ label.row{display:flex;gap:12px;align-items:center;min-height:46px}label.row inp
 .vbtn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.1)}.vbtn:active:not(:disabled){transform:scale(.97)}
 #vic.still .rv2,#vic.still,#vic.still .vt{animation:none;opacity:1;transform:none;filter:none}
 @media(prefers-reduced-motion:reduce){.rv2,#vic .vt,.vbg,.cf,.em,.sm{animation:none;opacity:1;transform:none;filter:none}.fx{display:none}}
+header{flex-wrap:wrap}.chip{padding:5px 10px;font-size:.75rem}.ib{padding:0 12px;font-size:.9rem}
+.rb{border:1px solid var(--c);color:var(--c);background:#ffffff0c;border-radius:99px;padding:3px 10px;font-size:.78rem;white-space:nowrap;line-height:1.5}
+.rv{position:fixed;inset:0;z-index:90;margin:0;padding:24px;background:radial-gradient(ellipse at 50% 30%,#3a0b12,#05040a 75%)}
+#inv{display:none;position:fixed;inset:0;z-index:140;align-items:center;justify-content:center;padding:20px;background:#000000cc}#inv.on{display:flex;animation:vfade .5s both}
+.ib2{width:100%;max-width:380px;text-align:center;background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:26px 20px;animation:rvin .8s cubic-bezier(.2,.8,.2,1) both}
+#inv.bad .ib2{border-color:var(--blood);box-shadow:0 0 60px #c0262f66}#inv.ok .ib2{border-color:var(--good);box-shadow:0 0 60px #6fbf9355}
+.iic{font-size:4rem;line-height:1.2;animation:pop 1s ease-out both}.ivt{font-size:1.9rem;font-weight:700;letter-spacing:.06em;margin:6px 0 10px;animation:vt 1s .3s both}
+#inv.bad .ivt{color:#ff4b57}#inv.ok .ivt{color:#7be0a8}
 </style></head><body data-phase="lobby">
-<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="vic" role="dialog" aria-label="Game over"></div>
+<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="inv" role="dialog" aria-label="Investigation result"></div><div id="vic" role="dialog" aria-label="Game over"></div>
 <div id="app"><header id="hd"></header><div id="steps" class="steps"></div><main id="screen"><div class="spin" role="status" aria-label="Loading"></div></main><section id="chatwrap" class="hide"></section></div>
 <script>
 const show=m=>{const s=document.getElementById("screen");if(s&&s.querySelector(".spin")||!s.innerHTML.trim())s.innerHTML='<h1>Something went wrong</h1><p class="panel">'+String(m).replace(/</g,"&lt;")+'</p>'};
@@ -115,6 +123,7 @@ let et;const flash=m=>{$("err").innerHTML=`<p class="err" role="alert">${esc(m)}
 const FR={"not night":"It isn’t night any more.","not voting phase":"Voting isn’t open right now.","voting closed":"Voting is closed. Results are coming.","not alive":"You are out of the game.","game already started":"That game already started.","room not found":"Room not found. Check the code.","name taken":"That nickname is taken in this room.","room full":"That room is full.","need at least 5 players":"You need at least 5 players. Add bots to fill the room."};
 const bar=on=>$("bar").classList.toggle("on",on);
 async function call(fn,args,q){if(!q)bar(1);const{data,error}=await SB.rpc(fn,args);if(!q)bar(0);if(error){if(!q)flash(FR[error.message]||error.message);return null}return data??true}
+async function syncClock(){try{const t0=Date.now(),{data,error}=await SB.rpc("server_time"),t1=Date.now();if(!error&&data)skew=new Date(data)-(t0+t1)/2}catch(e){}}
 const tone=()=>TONES[room?.cfg?.tone]||TONES.dramatic;
 const me=()=>players.find(p=>p.uid===U),myRole=()=>secrets.find(s=>s.uid===U)?.role,isHost=()=>room&&room.host===U,pname=u=>players.find(p=>p.uid===u)?.name||"?";
 const hue=s=>[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
@@ -127,7 +136,7 @@ async function boot(){
  const q=new URLSearchParams(location.search).get("room"),s=ld("mafia_room");
  if(s){code=s;await reload();if(!room){code=null;sv("mafia_room",null)}}
  if(!room)return home(q);
- start();render();prev=room.phase;
+ await syncClock();start();render();prev=room.phase;
 }
 function home(q){
  $("hd").innerHTML="";$("steps").innerHTML="";$("chatwrap").className="hide";document.body.dataset.phase="lobby";
@@ -140,7 +149,7 @@ function home(q){
 const nick=()=>{const n=$("nm").value.trim();if(!n){flash("Enter a nickname first.");return null}sv("mafia_name",n);return n};
 async function mk(){const n=nick();if(!n)return;const c=await call("create_room",{p_name:n,p_cfg:cfgD});if(c&&c!==true)enter(c)}
 async function jn(){const n=nick();if(!n)return;const c=$("rc").value.trim().toUpperCase();if(c.length!==6)return flash("Room codes have 6 characters.");if(await call("join_room",{c,p_name:n}))enter(c)}
-async function enter(c){code=c;sv("mafia_room",c);await reload();start();prev=room?room.phase:null;render()}
+async function enter(c){code=c;sv("mafia_room",c);await reload();await syncClock();start();prev=room?room.phase:null;render()}
 function leave(){sv("mafia_room",null);location.href=location.pathname}
 let dt=null;
 function start(){
@@ -149,6 +158,7 @@ function start(){
  for(const[t,f]of[["rooms","code"],["players","room_code"],["log","room_code"],["chat","room_code"],["private_results","room_code"]])
   ch.on("postgres_changes",{event:"*",schema:"public",table:t,filter:`${f}=eq.${code}`},()=>{clearTimeout(dt);dt=setTimeout(refresh,150)});
  ch.subscribe();
+ setInterval(syncClock,30000);
  setInterval(async()=>{if(!code)return;await call("heartbeat",{c:code},1);await maybePoke();await refresh()},3000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
  setInterval(tickTimer,1000);
@@ -156,7 +166,7 @@ function start(){
 async function reload(){
  if(!code)return;
  const[r,p,l,c,s,pr]=await Promise.all([
-  SB.from("rooms").select("code,host,cfg,phase,round,phase_ends,winner,reveal_at,votes_in").eq("code",code).maybeSingle(),
+  SB.from("rooms").select("code,host,cfg,phase,round,phase_ends,winner,reveal_at,votes_in,result_until").eq("code",code).maybeSingle(),
   SB.from("players").select("uid,name,alive,connected,is_bot").eq("room_code",code).order("name"),
   SB.from("log").select("*").eq("room_code",code).order("id"),
   SB.from("chat").select("*").eq("room_code",code).order("id"),
@@ -168,16 +178,14 @@ async function reload(){
  players=p.data||[];logs=l.data||[];chats=c.data||[];secrets=s.data||[];res=pr.data||[];
  mates=[];if(myRole()==="mafia"&&room.phase!=="lobby"){const m=await SB.rpc("mafia_mates",{c:code});mates=m.data||[]}
  if(room.phase==="lobby"&&room.cfg)cfgD={...cfgD,...room.cfg};
- if(first){logs.forEach(x=>seen.add(x.id));first=false}
- else for(const x of logs)if(!seen.has(x.id)){seen.add(x.id);if(["night","day","voting"].includes(x.kind))skew=new Date(x.created_at)-Date.now()} // align to server clock
 }
 async function refresh(){
  await reload();if(!room)return;
- if(prev!==null&&room.phase!==prev){if(room.phase==="over")vAnim=true;sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=room.phase;else cine(room.phase)}}
- if(room.phase==="lobby"){acted={};voted={};intro={}}
+ if(prev!==null&&room.phase!==prev){if(room.phase==="over")vAnim=true;if(prev==="voting"&&(room.phase==="night"||room.phase==="over")){liveRev=true;revFirst=Date.now()}sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=room.phase;else cine(room.phase)}}
+ if(room.phase==="lobby"){acted={};voted={};intro={};liveRev=false}
  prev=room.phase;
  const key=[room.phase,room.round,room.winner,room.votes_in,room.reveal_at,players.map(p=>p.uid+p.alive+p.connected).join(),logs.length,res.length,secrets.length,mates.length].join("|");
- if(key!==lastKey){lastKey=key;render()}else renderChat();
+ if(key!==lastKey){lastKey=key;render()}else{renderChat();renderInv()}
 }
 /* Timing. The server ends a night/vote as soon as every actor has acted, and bots act on the first poke().
    So clients hold back poke() until a minimum share of the phase has elapsed, or the timer ran out. */
@@ -224,15 +232,28 @@ function showVictory(){
  ${h?"":'<p class="mute c small">Waiting for the host to choose. You will be moved automatically.</p><button class="ghost" onclick="leave()">Leave room</button>'}</div></div>`;
 }
 async function playAgain(){if(await call("rematch",{c:code}))await call("start_game",{c:code});refresh()}
+/* ---------- private investigation result (row exists only for the detective who investigated; RLS: uid=auth.uid()) ---------- */
+let dis={},invKey=null;
+function renderInv(){
+ const e=$("inv");if(!e||!room)return;
+ const r=["night","day","voting"].includes(room.phase)?res.filter(x=>x.uid===U).sort((a,b)=>b.round-a.round)[0]:null;
+ const k=r?code+"|"+(logs[0]?.id)+"|"+r.round:null;
+ if(!r||dis[k]||ld("mafia_dis_"+k)){if(e.className){e.className="";e.innerHTML=""}invKey=null;return}
+ if(invKey===k)return;invKey=k;const m=r.is_mafia;
+ e.className="on "+(m?"bad":"ok");
+ e.innerHTML=`<div class="ib2"><p class="mute">Investigation result</p><div class="iic">${m?"🔴":"🟢"}</div><h2>${esc(pname(r.target))}</h2><div class="ivt">${m?"MAFIA DETECTED":"NOT MAFIA"}</div><p class="mute">${m?"This player belongs to the Mafia.":"This player is not part of the Mafia."}</p><button class="big" onclick="dismissInv('${k}')">Continue</button></div>`}
+function dismissInv(k){dis[k]=1;sv("mafia_dis_"+k,"1");renderInv()}
 /* ---------- result reveal: shown for 4s after the vote is tallied, timed from the server log timestamp ---------- */
 let revT=null,pendingCine=null,vAnim=false,vKey=null;
-function rev(){if(!room||!["night","over"].includes(room.phase))return null;const l=[...logs].reverse().find(x=>x.kind==="voted_out"||x.kind==="tie");
- return l&&l.round===(room.phase==="night"?room.round-1:room.round)&&(sNow()-new Date(l.created_at))/1000<4?l:null}
-function armReveal(){const l=rev();if(!l||revT)return;sfx("reveal");const ms=Math.max(200,4000-(sNow()-new Date(l.created_at)));
- revT=setTimeout(()=>{revT=null;lastKey="";render();if(pendingCine){const p=pendingCine;pendingCine=null;if(room.phase===p)cine(p)}},ms)}
-function resultView(l){const d=l.data||{},out=l.kind==="voted_out";
+let liveRev=false,revFirst=0,resId=null;
+const revLeft=()=>Math.max(new Date(room.result_until)-sNow(),liveRev?revFirst+5000-Date.now():0);
+function rev(){if(!room||!room.result_until||!["night","over"].includes(room.phase))return null;const l=[...logs].reverse().find(x=>x.kind==="voted_out"||x.kind==="tie");
+ return l&&l.round===(room.phase==="night"?room.round-1:room.round)&&revLeft()>0?l:null}
+function armReveal(){const l=rev();if(!l||revT)return;sfx("reveal");const ms=revLeft()+80;
+ revT=setTimeout(()=>{revT=null;liveRev=false;lastKey="";render();if(pendingCine){const p=pendingCine;pendingCine=null;if(room.phase===p)cine(p)}},ms)}
+function resultView(l){const d=l.data||{},out=l.kind==="voted_out",any=(d.votes||[]).some(x=>x.to);
  const ps=Array.from({length:14},(_,i)=>`<i style="left:${(i*37+5)%100}%;animation-delay:${(i%7)*.7}s"></i>`).join("");
- return`<div class="rv"><div class="ptc">${ps}</div><p class="mute c rvk">The votes have been counted</p><div class="rvn">${out?esc(d.name):"A tie"}</div><h2 class="c">${out?"is cast out":"Nobody is eliminated"}</h2>${out&&d.role?`<p class="rvr c">${ROLES[d.role][2]} They were the ${ROLES[d.role][0]}</p>`:""}<p class="small mute c">${esc(vl(d.votes))}</p></div>`}
+ return`<div class="rv"><div class="ptc">${ps}</div><p class="mute c rvk">THE VILLAGE HAS SPOKEN</p><div class="rvn">${out?esc(d.name):any?"A tie":"No one voted"}</div><h2 class="c">${out?"was eliminated":any?"The village is split. Nobody is eliminated.":"Nobody is eliminated."}</h2>${out&&d.role?`<p class="rvr c">${ROLES[d.role][2]} They were the ${ROLES[d.role][0]}</p>`:""}<p class="small mute c">${esc(vl(d.votes))}</p></div>`}
 /* ---------- cinematic + sound ---------- */
 function cine(k){
  const e=$("cine"),n=k==="night";
@@ -255,9 +276,11 @@ const card=(ic,t,d,cls="ok")=>`<div class="panel ${cls}"><div class="ic">${ic}</
 const timer=()=>`<div class="timer"><div class="tm" id="t" role="timer">--:--</div><div class="tbar"><i id="tb"></i></div></div>`;
 const pc=p=>`<button class="pc ${sel===p.uid?"sel":""}" onclick="pick('${p.uid}')" aria-pressed="${sel===p.uid}"><span class="av" style="background:hsl(${hue(p.name)} 45% 32%)">${esc((p.name[0]||"?").toUpperCase())}</span><b>${esc(p.name)}</b></button>`;
 const pick=u=>{sel=sel===u?null:u;render()};
+const RC={mafia:"#e0434d",detective:"#5aa2ea",doctor:"#49c08a",villager:"#d4b06a",jester:"#b987ff"};
+function badge(){const R=myRole();if(!R||!["night","day","voting"].includes(room.phase))return"";const r=ROLES[R];return`<span class="rb" style="--c:${RC[R]||"#aaa"}" title="Your role">${r[2]} ${r[0]}</span>`}
 function head(){
  const ph=room.phase,S=[["night","Night"],["day","Day"],["voting","Vote"]];
- return`<span class="chip">ROOM ${esc(code)}</span><span style="flex:1"></span><button class="ib" onclick="toggleSound()" aria-label="Sound ${snd?"on":"off"}">${snd?"🔊":"🔇"}</button><button class="ib" onclick="leave()" aria-label="Leave room">Leave</button>`;
+ return badge()+`<span class="chip">ROOM ${esc(code)}</span><span style="flex:1"></span><button class="ib" onclick="toggleSound()" aria-label="Sound ${snd?"on":"off"}">${snd?"🔊":"🔇"}</button><button class="ib" onclick="leave()" aria-label="Leave room">Leave</button>`;
 }
 function render(){
  if(!room)return;const ph=room.phase;document.body.dataset.phase=ph;
@@ -266,9 +289,11 @@ function render(){
  const rl=rev();
  if(ph==="over"&&!rl){showVictory();renderChat();return}
  hideVictory();
+ if(rl&&resId===rl.id){armReveal();return}
+ resId=rl?rl.id:null;
  $("screen").innerHTML=rl?resultView(rl):({lobby,night,day,voting,over})[ph]();armReveal();
  if(ph==="lobby")qr();
- renderChat();tickTimer();
+ renderChat();tickTimer();renderInv();
 }
 function roleCard(R){const r=ROLES[R]||ROLES.villager;return`<div class="panel role ${r[1]}"><div class="ic">${r[2]}</div><h2>You are the ${r[0]}</h2><p>${r[3]}</p>${R==="mafia"?`<p><b>Your team:</b> ${mates.filter(m=>m.uid!==U).map(m=>esc(m.name)).join(", ")||"you work alone"}</p>`:""}</div>`}
 function lobby(){
@@ -315,7 +340,7 @@ const roster=()=>`<div class="panel"><h2>Players</h2>${players.map(p=>`<p class=
 function day(){
  const R=myRole(),t=(k,l)=>`<button class="${tab===k?"on":""}" onclick="tab='${k}';render()">${l}</button>`;
  return`<div class="tabs">${t("report","Report")}${t("chat","Discuss")}${t("players","Players")}</div>`+timer()+
- (tab==="report"?report()+(R&&me()?.alive?roleCard(R):"")+`<p class="mute c">Voting opens when the timer ends.</p>`+(isHost()?`<button class="ghost" onclick="skip()">Skip to voting</button>`:""):tab==="players"?roster():`<p class="mute c">Accuse, defend, bluff.</p>`);
+ (tab==="report"?report()+`<p class="mute c">Voting opens when the timer ends.</p>`+(isHost()?`<button class="ghost" onclick="skip()">Skip to voting</button>`:""):tab==="players"?roster():`<p class="mute c">Accuse, defend, bluff.</p>`);
 }
 const prog=()=>`<p class="vp c">Votes submitted: <b>${room.votes_in||0}/${players.filter(p=>p.alive).length}</b></p>`;
 function countdownView(){return`<div class="cdw"><p class="mute c">All votes are in</p><div class="cdn" id="cd">${Math.max(0,Math.ceil(cd()))}</div><p class="mute c">The village learns its fate…</p></div>`+prog()}
