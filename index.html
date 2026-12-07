@@ -58,6 +58,13 @@ label.row{display:flex;gap:12px;align-items:center;min-height:46px}label.row inp
 #cine h1{position:relative;font-size:2.4rem;letter-spacing:.25em;animation:ls 2.7s ease-out both}@keyframes ls{from{letter-spacing:.7em}to{letter-spacing:.25em}}
 #cine p{position:relative;letter-spacing:.2em;text-transform:uppercase}
 @media(prefers-reduced-motion:reduce){#cine .orb,#cine h1,.moon{animation:none}}
+.vp{font-size:1.15rem;margin:12px 0}.cdw{min-height:48vh;display:flex;flex-direction:column;justify-content:center}
+.cdn{font-size:9rem;line-height:1;height:10rem;text-align:center;color:var(--gold);text-shadow:0 0 40px #d4b06a66}.cdn.pop{animation:pop 1s ease-out both}
+@keyframes pop{0%{transform:scale(1.7);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.92);opacity:.55}}
+.rv{position:relative;min-height:60vh;display:flex;flex-direction:column;justify-content:center;animation:rvin 1.1s ease-out both}@keyframes rvin{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:none}}
+.rvn{font-size:3rem;line-height:1.1;text-align:center;margin:10px 0;text-shadow:0 0 30px #c0262f88;word-break:break-word}.rvr{font-size:1.3rem;color:var(--gold)}
+.ptc{position:absolute;inset:0;overflow:hidden;pointer-events:none}.ptc i{position:absolute;bottom:-8px;width:4px;height:4px;border-radius:50%;background:var(--gold);opacity:.5;animation:ptc 5s linear infinite}@keyframes ptc{to{transform:translateY(-60vh);opacity:0}}
+@media(prefers-reduced-motion:reduce){.cdn.pop,.rv,.ptc i{animation:none}}
 </style></head><body data-phase="lobby">
 <div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div>
 <div id="app"><header id="hd"></header><div id="steps" class="steps"></div><main id="screen"><div class="spin" role="status" aria-label="Loading"></div></main><section id="chatwrap" class="hide"></section></div>
@@ -81,9 +88,9 @@ let cfgD={det:true,doc:true,jes:false,reveal:true,tone:"dramatic",disc:120,night
 const sv=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const ld=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 let et;const flash=m=>{$("err").innerHTML=`<p class="err" role="alert">${esc(m)}</p>`;clearTimeout(et);et=setTimeout(()=>$("err").innerHTML="",5500)};
-const FR={"not night":"It isn’t night any more.","not voting phase":"Voting isn’t open right now.","not alive":"You are out of the game.","game already started":"That game already started.","room not found":"Room not found. Check the code.","name taken":"That nickname is taken in this room.","room full":"That room is full.","need at least 5 players":"You need at least 5 players. Add bots to fill the room."};
+const FR={"not night":"It isn’t night any more.","not voting phase":"Voting isn’t open right now.","voting closed":"Voting is closed. Results are coming.","not alive":"You are out of the game.","game already started":"That game already started.","room not found":"Room not found. Check the code.","name taken":"That nickname is taken in this room.","room full":"That room is full.","need at least 5 players":"You need at least 5 players. Add bots to fill the room."};
 const bar=on=>$("bar").classList.toggle("on",on);
-async function call(fn,args){bar(1);const{data,error}=await SB.rpc(fn,args);bar(0);if(error){flash(FR[error.message]||error.message);return null}return data??true}
+async function call(fn,args,q){if(!q)bar(1);const{data,error}=await SB.rpc(fn,args);if(!q)bar(0);if(error){if(!q)flash(FR[error.message]||error.message);return null}return data??true}
 const tone=()=>TONES[room?.cfg?.tone]||TONES.dramatic;
 const me=()=>players.find(p=>p.uid===U),myRole=()=>secrets.find(s=>s.uid===U)?.role,isHost=()=>room&&room.host===U,pname=u=>players.find(p=>p.uid===u)?.name||"?";
 const hue=s=>[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
@@ -118,14 +125,14 @@ function start(){
  for(const[t,f]of[["rooms","code"],["players","room_code"],["log","room_code"],["chat","room_code"],["private_results","room_code"]])
   ch.on("postgres_changes",{event:"*",schema:"public",table:t,filter:`${f}=eq.${code}`},()=>{clearTimeout(dt);dt=setTimeout(refresh,150)});
  ch.subscribe();
- setInterval(async()=>{if(!code)return;await call("heartbeat",{c:code});await maybePoke();await refresh()},3000);
+ setInterval(async()=>{if(!code)return;await call("heartbeat",{c:code},1);await maybePoke();await refresh()},3000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
  setInterval(tickTimer,1000);
 }
 async function reload(){
  if(!code)return;
  const[r,p,l,c,s,pr]=await Promise.all([
-  SB.from("rooms").select("code,host,cfg,phase,round,phase_ends,winner").eq("code",code).maybeSingle(),
+  SB.from("rooms").select("code,host,cfg,phase,round,phase_ends,winner,reveal_at,votes_in").eq("code",code).maybeSingle(),
   SB.from("players").select("uid,name,alive,connected,is_bot").eq("room_code",code).order("name"),
   SB.from("log").select("*").eq("room_code",code).order("id"),
   SB.from("chat").select("*").eq("room_code",code).order("id"),
@@ -141,25 +148,38 @@ async function reload(){
 }
 async function refresh(){
  await reload();if(!room)return;
- if(prev!==null&&room.phase!==prev){sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day")cine(room.phase)}
+ if(prev!==null&&room.phase!==prev){sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=room.phase;else cine(room.phase)}}
  if(room.phase==="lobby"){acted={};voted={};intro={}}
  prev=room.phase;
- const key=[room.phase,room.round,room.winner,players.map(p=>p.uid+p.alive+p.connected).join(),logs.length,res.length,secrets.length,mates.length].join("|");
+ const key=[room.phase,room.round,room.winner,room.votes_in,room.reveal_at,players.map(p=>p.uid+p.alive+p.connected).join(),logs.length,res.length,secrets.length,mates.length].join("|");
  if(key!==lastKey){lastKey=key;render()}else renderChat();
 }
 /* Timing. The server ends a night/vote as soon as every actor has acted, and bots act on the first poke().
    So clients hold back poke() until a minimum share of the phase has elapsed, or the timer ran out. */
 const dur=()=>{const c=room.cfg||{};return room.phase==="night"?(+c.night||60):room.phase==="voting"?(+c.vote||45):(+c.disc||120)};
 const rem=()=>room&&room.phase_ends?(new Date(room.phase_ends)-(Date.now()+skew))/1000:0;
-function canPoke(){if(!room||["lobby","over"].includes(room.phase))return false;const r=rem();if(r<=0)return true;if(room.phase==="day")return false;return dur()-r>=Math.min(room.phase==="night"?20:12,dur()*.4)}
-async function maybePoke(){if(canPoke()){lastPoke=Date.now();await call("poke",{c:code})}}
+const sNow=()=>Date.now()+skew,cd=()=>room&&room.reveal_at?(new Date(room.reveal_at)-sNow())/1000:0;
+function canPoke(){if(!room||["lobby","over"].includes(room.phase))return false;if(room.phase==="voting"&&room.reveal_at)return cd()<=0;const r=rem();if(r<=0)return true;if(room.phase==="day")return false;return dur()-r>=Math.min(room.phase==="night"?20:12,dur()*.4)}
+async function maybePoke(){if(canPoke()){lastPoke=Date.now();await call("poke",{c:code},1)}}
 async function tickTimer(){
- const e=$("t");if(!room||!room.phase_ends)return;
- const r=Math.max(0,Math.round(rem()));
- if(e){e.textContent=Math.floor(r/60)+":"+String(r%60).padStart(2,"0");e.classList.toggle("low",r<=10);const b=$("tb");if(b)b.style.width=Math.min(100,100*r/dur())+"%"}
- if(rem()<=0&&Date.now()-lastPoke>2500&&canPoke()){await maybePoke();refresh()}
+ if(!room)return;
+ const n=$("cd");
+ if(n&&room.reveal_at){const v=Math.max(0,Math.ceil(cd()));if(n.textContent!=v){n.textContent=v;n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");cdTick(v)}}
+ const e=$("t");
+ if(e&&room.phase_ends){const r=Math.max(0,Math.round(rem()));e.textContent=Math.floor(r/60)+":"+String(r%60).padStart(2,"0");e.classList.toggle("low",r<=10);const b=$("tb");if(b)b.style.width=Math.min(100,100*r/dur())+"%"}
+ const due=room.phase==="voting"&&room.reveal_at?cd()<=0:rem()<=0;
+ if(room.phase_ends&&due&&Date.now()-lastPoke>2500&&canPoke()){await maybePoke();refresh()}
 }
 
+/* ---------- result reveal: shown for 4s after the vote is tallied, timed from the server log timestamp ---------- */
+let revT=null,pendingCine=null;
+function rev(){if(!room||!["night","over"].includes(room.phase))return null;const l=[...logs].reverse().find(x=>x.kind==="voted_out"||x.kind==="tie");
+ return l&&l.round===(room.phase==="night"?room.round-1:room.round)&&(sNow()-new Date(l.created_at))/1000<4?l:null}
+function armReveal(){const l=rev();if(!l||revT)return;sfx("reveal");const ms=Math.max(200,4000-(sNow()-new Date(l.created_at)));
+ revT=setTimeout(()=>{revT=null;lastKey="";render();if(pendingCine){const p=pendingCine;pendingCine=null;if(room.phase===p)cine(p)}},ms)}
+function resultView(l){const d=l.data||{},out=l.kind==="voted_out";
+ const ps=Array.from({length:14},(_,i)=>`<i style="left:${(i*37+5)%100}%;animation-delay:${(i%7)*.7}s"></i>`).join("");
+ return`<div class="rv"><div class="ptc">${ps}</div><p class="mute c rvk">The votes have been counted</p><div class="rvn">${out?esc(d.name):"A tie"}</div><h2 class="c">${out?"is cast out":"Nobody is eliminated"}</h2>${out&&d.role?`<p class="rvr c">${ROLES[d.role][2]} They were the ${ROLES[d.role][0]}</p>`:""}<p class="small mute c">${esc(vl(d.votes))}</p></div>`}
 /* ---------- cinematic + sound ---------- */
 function cine(k){
  const e=$("cine"),n=k==="night";
@@ -168,7 +188,8 @@ function cine(k){
  sfx(k);setTimeout(()=>{e.className=""},2700);
 }
 function tn(f,t,d,v=.07){const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,AC.currentTime+t);g.gain.linearRampToValueAtTime(v,AC.currentTime+t+.1);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t+d);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+d+.1)}
-function sfx(k){if(!snd||!AC)return;try{(k==="night"?[220,165,123,98]:[262,330,392,523]).forEach((f,i)=>tn(f,i*.55,1.1))}catch(e){}}
+function sfx(k){if(!snd||!AC)return;try{(k==="night"?[220,165,123,98]:k==="reveal"?[131,98]:[262,330,392,523]).forEach((f,i)=>tn(f,i*.55,1.1))}catch(e){}}
+function cdTick(n){if(snd&&AC)try{tn(n>1?330:523,0,.3)}catch(e){}}
 function toggleSound(){snd=!snd;if(snd&&!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(snd)sfx("day");render()}
 
 /* ---------- narration ---------- */
@@ -189,7 +210,7 @@ function render(){
  if(!room)return;const ph=room.phase;document.body.dataset.phase=ph;
  $("hd").innerHTML=head();
  $("steps").innerHTML=["night","day","voting"].includes(ph)?[["night","Night "+room.round],["day","Day"],["voting","Vote"]].map(x=>`<span class="${x[0]===ph?"on":""}">${x[1]}</span>`).join(""):"";
- $("screen").innerHTML=({lobby,night,day,voting,over})[ph]();
+ const rl=rev();$("screen").innerHTML=rl?resultView(rl):({lobby,night,day,voting,over})[ph]();armReveal();
  if(ph==="lobby")qr();
  renderChat();tickTimer();
 }
@@ -240,7 +261,10 @@ function day(){
  return`<div class="tabs">${t("report","Report")}${t("chat","Discuss")}${t("players","Players")}</div>`+timer()+
  (tab==="report"?report()+(R&&me()?.alive?roleCard(R):"")+`<p class="mute c">Voting opens when the timer ends.</p>`+(isHost()?`<button class="ghost" onclick="skip()">Skip to voting</button>`:""):tab==="players"?roster():`<p class="mute c">Accuse, defend, bluff.</p>`);
 }
-function voting(){
+const prog=()=>`<p class="vp c">Votes submitted: <b>${room.votes_in||0}/${players.filter(p=>p.alive).length}</b></p>`;
+function countdownView(){return`<div class="cdw"><p class="mute c">All votes are in</p><div class="cdn" id="cd">${Math.max(0,Math.ceil(cd()))}</div><p class="mute c">The village learns its fate…</p></div>`+prog()}
+function voting(){if(room.reveal_at)return countdownView();return votingBase()+prog()}
+function votingBase(){
  const a=me()?.alive;
  if(!a)return card("👁️","Watching the vote","You are out of the game.")+timer();
  if(voted[code+room.round])return card("✅","Vote sealed","Votes stay secret until voting closes.")+timer();
