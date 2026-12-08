@@ -48,15 +48,15 @@ label.row{display:flex;gap:12px;align-items:center;min-height:46px}label.row inp
 .log{padding-left:20px}.moon{width:90px;height:90px;border-radius:50%;margin:18px auto;background:#e8e0c8;box-shadow:0 0 60px 16px #e8e0c830,inset -18px -8px 0 #cfc5a6;animation:fl 5s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-8px)}}
 /* cinematic */
 #cine{display:none;position:fixed;inset:0;z-index:150;align-items:center;justify-content:center;flex-direction:column;text-align:center;overflow:hidden}
-#cine.show{display:flex;animation:cin 2.7s both}@keyframes cin{0%{opacity:0}18%{opacity:1}80%{opacity:1}100%{opacity:0}}
+#cine.show{display:flex;animation:cin 2.7s both}@keyframes cin{0%{opacity:1}80%{opacity:1}100%{opacity:0}}
 #cine.night{background:radial-gradient(ellipse at 50% 30%,#1b2150,#03040c 70%)}
 #cine.day{background:linear-gradient(#1b1740,#c8603a 55%,#ffd79a)}
 #cine .orb{position:absolute;width:120px;height:120px;border-radius:50%}
 #cine.night .orb{top:12%;background:#ece4cc;box-shadow:0 0 90px 30px #ece4cc40,inset -22px -10px 0 #cfc5a6;animation:up 2.7s ease-out both}
 #cine.day .orb{bottom:-60px;background:#fff1c2;box-shadow:0 0 120px 50px #ffd27a99;animation:sun 2.7s ease-out both}
 @keyframes up{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}@keyframes sun{to{transform:translateY(-300px)}}
-#cine h1{position:relative;font-size:2.4rem;letter-spacing:.25em;animation:ls 2.7s ease-out both}@keyframes ls{from{letter-spacing:.7em}to{letter-spacing:.25em}}
-#cine p{position:relative;letter-spacing:.2em;text-transform:uppercase}
+#cine h1{position:relative;font-size:2.4rem;letter-spacing:.25em;animation:ls 2.7s ease-out both}@keyframes ls{from{letter-spacing:.7em;opacity:0}30%{opacity:1}to{letter-spacing:.25em;opacity:1}}
+#cine p{position:relative;letter-spacing:.2em;text-transform:uppercase;animation:vfade 1.2s .4s both}
 @media(prefers-reduced-motion:reduce){#cine .orb,#cine h1,.moon{animation:none}}
 .vp{font-size:1.15rem;margin:12px 0}.cdw{min-height:48vh;display:flex;flex-direction:column;justify-content:center}
 .cdn{font-size:9rem;line-height:1;height:10rem;text-align:center;color:var(--gold);text-shadow:0 0 40px #d4b06a66}.cdn.pop{animation:pop 1s ease-out both}
@@ -163,30 +163,43 @@ function start(){
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
  setInterval(tickTimer,1000);
 }
+let lastOrd=0,inflight=null,again=false;
+const ordOf=r=>r.round*10+({night:1,day:2,voting:3,over:9}[r.phase]||0);
+const tid=()=>(logs[0]?.id||0)+":"+room.round+":"+room.phase; // unique id of one phase transition
+/* One snapshot per call: rooms first, everything else after it, then ONE synchronous commit.
+   A snapshot older than the phase already applied is dropped, so a slow response can never move the game backwards. */
 async function reload(){
- if(!code)return;
- const[r,p,l,c,s,pr]=await Promise.all([
-  SB.from("rooms").select("code,host,cfg,phase,round,phase_ends,winner,reveal_at,votes_in,result_until").eq("code",code).maybeSingle(),
+ if(!code)return false;
+ const r=await SB.from("rooms").select("code,host,cfg,phase,round,phase_ends,winner,reveal_at,votes_in,result_until").eq("code",code).maybeSingle();
+ if(r.error)flash("Database error: "+r.error.message+". Run the voting patches in Supabase.");
+ if(!r.data)return false;
+ const[p,l,c,s,pr]=await Promise.all([
   SB.from("players").select("uid,name,alive,connected,is_bot").eq("room_code",code).order("name"),
   SB.from("log").select("*").eq("room_code",code).order("id"),
   SB.from("chat").select("*").eq("room_code",code).order("id"),
   SB.from("secrets").select("uid,role").eq("room_code",code),
   SB.from("private_results").select("*").eq("room_code",code)]);
- if(r.error)flash("Database error: "+r.error.message+". Run the voting patches in Supabase.");
- room=r.data;if(!room)return;
  if(p.error)flash("Database error: "+p.error.message);
- players=p.data||[];logs=l.data||[];chats=c.data||[];secrets=s.data||[];res=pr.data||[];
- mates=[];if(myRole()==="mafia"&&room.phase!=="lobby"){const m=await SB.rpc("mafia_mates",{c:code});mates=m.data||[]}
+ const S=s.data||[];let M=[];
+ if(S.find(x=>x.uid===U)?.role==="mafia"&&r.data.phase!=="lobby"){const m=await SB.rpc("mafia_mates",{c:code});M=m.data||[]}
+ const o=ordOf(r.data);
+ if(r.data.phase!=="lobby"&&o<lastOrd)return false; // stale snapshot
+ lastOrd=r.data.phase==="lobby"?0:o;
+ room=r.data;players=p.data||[];logs=l.data||[];chats=c.data||[];secrets=S;res=pr.data||[];mates=M;
  if(room.phase==="lobby"&&room.cfg)cfgD={...cfgD,...room.cfg};
+ return true;
 }
-async function refresh(){
- await reload();if(!room)return;
- if(prev!==null&&room.phase!==prev){if(room.phase==="over")vAnim=true;if(prev==="voting"&&(room.phase==="night"||room.phase==="over")){liveRev=true;revFirst=Date.now()}sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=room.phase;else cine(room.phase)}}
+/* Single-flight: never two reloads in parallel. Extra calls (realtime duplicates, polls, timers) are merged into one follow-up run. */
+function refresh(){if(inflight){again=true;return inflight}inflight=(async()=>{try{do{again=false;await refreshOnce()}while(again)}finally{inflight=null}})();return inflight}
+async function refreshOnce(){
+ if(!await reload()||!room)return;
+ if(prev!==null&&room.phase!==prev){if(room.phase==="over")vAnim=true;if(prev==="voting"&&(room.phase==="night"||room.phase==="over")){liveRev=true;revFirst=Date.now()}sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=tid();else cine(room.phase)}}
  if(room.phase==="lobby"){acted={};voted={};intro={};liveRev=false}
  prev=room.phase;
  const key=[room.phase,room.round,room.winner,room.votes_in,room.reveal_at,players.map(p=>p.uid+p.alive+p.connected).join(),logs.length,res.length,secrets.length,mates.length].join("|");
  if(key!==lastKey){lastKey=key;render()}else{renderChat();renderInv()}
 }
+
 /* Timing. The server ends a night/vote as soon as every actor has acted, and bots act on the first poke().
    So clients hold back poke() until a minimum share of the phase has elapsed, or the timer ran out. */
 const dur=()=>{const c=room.cfg||{};return room.phase==="night"?(+c.night||60):room.phase==="voting"?(+c.vote||45):(+c.disc||120)};
@@ -250,17 +263,25 @@ const revLeft=()=>Math.max(new Date(room.result_until)-sNow(),liveRev?revFirst+5
 function rev(){if(!room||!room.result_until||!["night","over"].includes(room.phase))return null;const l=[...logs].reverse().find(x=>x.kind==="voted_out"||x.kind==="tie");
  return l&&l.round===(room.phase==="night"?room.round-1:room.round)&&revLeft()>0?l:null}
 function armReveal(){const l=rev();if(!l||revT)return;sfx("reveal");const ms=revLeft()+80;
- revT=setTimeout(()=>{revT=null;liveRev=false;lastKey="";render();if(pendingCine){const p=pendingCine;pendingCine=null;if(room.phase===p)cine(p)}},ms)}
+ revT=setTimeout(()=>{revT=null;liveRev=false;lastKey="";const p=pendingCine;pendingCine=null;if(p&&p===tid()&&(room.phase==="night"||room.phase==="day"))cine(room.phase);render()},ms)}
 function resultView(l){const d=l.data||{},out=l.kind==="voted_out",any=(d.votes||[]).some(x=>x.to);
  const ps=Array.from({length:14},(_,i)=>`<i style="left:${(i*37+5)%100}%;animation-delay:${(i%7)*.7}s"></i>`).join("");
  return`<div class="rv"><div class="ptc">${ps}</div><p class="mute c rvk">THE VILLAGE HAS SPOKEN</p><div class="rvn">${out?esc(d.name):any?"A tie":"No one voted"}</div><h2 class="c">${out?"was eliminated":any?"The village is split. Nobody is eliminated.":"Nobody is eliminated."}</h2>${out&&d.role?`<p class="rvr c">${ROLES[d.role][2]} They were the ${ROLES[d.role][0]}</p>`:""}<p class="small mute c">${esc(vl(d.votes))}</p></div>`}
 /* ---------- cinematic + sound ---------- */
+let cineId=null,cineT=null;
+/* Exactly one lifecycle per transition id. Same id again = ignored. A newer id replaces the overlay cleanly.
+   Ends on the CSS animationend event; the timer is only a fallback and is cleared/replaced with it. */
 function cine(k){
+ const id=tid();if(cineId===id)return;cineId=id;
  const e=$("cine"),n=k==="night";
- e.className="show "+k;
+ clearTimeout(cineT);e.className="";void e.offsetWidth;
  e.innerHTML=`<div class="orb"></div><h1>${n?"NIGHT FALLS":"DAY BREAKS"}</h1><p>${n?"Night":"Day"} ${room.round}</p>`;
- sfx(k);setTimeout(()=>{e.className=""},2700);
+ e.className="show "+k;
+ e.onanimationend=ev=>{if(ev.target===e&&cineId===id)endCine(e)};
+ cineT=setTimeout(()=>{if(cineId===id)endCine(e)},3600);
+ sfx(k);
 }
+function endCine(e){clearTimeout(cineT);e.className="";e.innerHTML=""}
 function tn(f,t,d,v=.07){const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,AC.currentTime+t);g.gain.linearRampToValueAtTime(v,AC.currentTime+t+.1);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t+d);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+d+.1)}
 function sfx(k){if(!snd||!AC)return;try{(({night:[220,165,123,98],reveal:[131,98],win_town:[392,494,587,784,988],win_mafia:[110,104,98,73],win_jester:[523,659,523,784]})[k]||[262,330,392,523]).forEach((f,i)=>tn(f,i*.55,1.1))}catch(e){}}
 function cdTick(n){if(snd&&AC)try{tn(n>1?330:523,0,.3)}catch(e){}}
