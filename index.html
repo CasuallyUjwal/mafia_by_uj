@@ -164,7 +164,8 @@ function start(){
  setInterval(tickTimer,1000);
 }
 let lastOrd=0,inflight=null,again=false;
-const ordOf=r=>r.round*10+({night:1,day:2,voting:3,over:9}[r.phase]||0);
+/* Order of states inside one game. The voting countdown is its own step, so a snapshot taken before it can never replace one taken after it. */
+const ordOf=r=>r.round*10+({night:1,day:2,voting:3,over:9}[r.phase]||0)+(r.phase==="voting"&&r.reveal_at?1:0);
 const tid=()=>(logs[0]?.id||0)+":"+room.round+":"+room.phase; // unique id of one phase transition
 /* One snapshot per call: rooms first, everything else after it, then ONE synchronous commit.
    A snapshot older than the phase already applied is dropped, so a slow response can never move the game backwards. */
