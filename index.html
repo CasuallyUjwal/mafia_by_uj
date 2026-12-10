@@ -120,7 +120,11 @@ window.addEventListener("error",e=>show(e.message));window.addEventListener("unh
 const CFG=window.MAFIA_CONFIG||{},URL_=CFG.SUPABASE_URL,KEY=CFG.SUPABASE_ANON_KEY;
 if(!URL_||!KEY)throw new Error("config.js is missing or broken. Check its quotes, commas and the closing };");
 if(typeof supabase==="undefined")throw new Error("The Supabase library did not load. Check your connection and reload.");
-const SB=supabase.createClient(URL_,KEY);
+/* Some browsers send database requests with only the public key (no user token), so the server sees "nobody signed in".
+   We keep the guest token ourselves and force it onto every /rest/ request. */
+let ACCESS=null;
+const SB=supabase.createClient(URL_,KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});if(ACCESS&&String(u).includes("/rest/v1/"))h.set("Authorization","Bearer "+ACCESS);return fetch(u,{...o,headers:h})}}});
+SB.auth.onAuthStateChange((ev,ss)=>{ACCESS=ss?.access_token||null;try{SB.realtime.setAuth(ACCESS)}catch(e){}});
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ROLES={villager:["Villager","good","🧑‍🌾","You have no night power. At night, stay quiet. By day, find the Mafia and vote them out."],detective:["Sheriff","good","⭐","Your card is a KING. Each night, investigate one player and learn privately whether they are Mafia."],doctor:["Angel","good","😇","Your card is an ACE. Each night, protect one player (yourself included). Not the same player two nights in a row."],mafia:["Mafia","evil","🃏","Your card is a JOKER. Each night, pick a victim with your team. By day, blend in."],jester:["Jester","neutral","🃏","You win alone if the village votes you out. Act suspicious, but not too much."]};
@@ -134,7 +138,7 @@ let cfgD={det:true,doc:true,jes:false,reveal:true,tone:"dramatic",disc:120,night
 const sv=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const ld=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 let et,lf="",lft=0;const flash=m=>{if(m===lf&&Date.now()-lft<8000)return;lf=m;lft=Date.now();$("err").innerHTML=`<p class="err" role="alert">${esc(m)}</p>`;clearTimeout(et);et=setTimeout(()=>$("err").innerHTML="",5500)};
-const FR={"not night":"It isn’t night any more.","not voting phase":"Voting isn’t open right now.","voting closed":"Voting is closed. Results are coming.","not alive":"You are out of the game.","game already started":"That game already started.","room not found":"Room not found. Check the code.","name taken":"That nickname is taken in this room.","room full":"That room is full.","need at least 5 players":"You need at least 5 players. Add bots to fill the room."};
+const FR={"sign in first":"Sign-in did not complete. Reload the page and try again.","not night":"It isn’t night any more.","not voting phase":"Voting isn’t open right now.","voting closed":"Voting is closed. Results are coming.","not alive":"You are out of the game.","game already started":"That game already started.","room not found":"Room not found. Check the code.","name taken":"That nickname is taken in this room.","room full":"That room is full.","need at least 5 players":"You need at least 5 players. Add bots to fill the room."};
 const bar=on=>$("bar").classList.toggle("on",on);
 async function call(fn,args,q){if(!q)bar(1);const{data,error}=await SB.rpc(fn,args);if(!q)bar(0);if(error){if(!q)flash(FR[error.message]||error.message);return null}return data??true}
 async function syncClock(){try{const t0=Date.now(),{data,error}=await SB.rpc("server_time"),t1=Date.now();if(!error&&data)skew=new Date(data)-(t0+t1)/2}catch(e){}}
@@ -144,8 +148,8 @@ const hue=s=>[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
 
 /* ---------- boot & sync ---------- */
 async function boot(){
- let{data:{session}}=await SB.auth.getSession();
- if(!session){const{error}=await SB.auth.signInAnonymously();if(error){$("screen").innerHTML=`<h1>Setup needed</h1><p class="panel">${esc(error.message)}. Enable Anonymous sign-ins in Supabase (Authentication, Providers).</p>`;return}}
+ let{data:{session}}=await SB.auth.getSession();ACCESS=session?.access_token||ACCESS;
+ if(!session){const{data:sd,error}=await SB.auth.signInAnonymously();ACCESS=sd?.session?.access_token||ACCESS;if(error){$("screen").innerHTML=`<h1>Setup needed</h1><p class="panel">${esc(error.message)}. Enable Anonymous sign-ins in Supabase (Authentication, Providers).</p>`;return}}
  U=(await SB.auth.getUser()).data.user.id;
  const q=new URLSearchParams(location.search).get("room"),s=ld("mafia_room");
  if(s){code=s;await reload();if(!room){code=null;sv("mafia_room",null)}}
