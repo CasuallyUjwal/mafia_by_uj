@@ -111,9 +111,31 @@ header{flex-wrap:wrap}.chip{padding:5px 10px;font-size:.75rem}.ib{padding:0 12px
 .pcard b{font-size:2.6rem;line-height:1}.pcard span{font-size:2rem}.pcard.red{color:#b3202a}.pj{font-size:2.6rem}@keyframes cardin{from{opacity:0;transform:scale(.6) translateY(20px)}to{opacity:1;transform:none}}
 .vch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.vch .big{margin:0}.vel{background:#8e1a22}.vsp{background:#2f7a56}.vch .on{outline:3px solid #fff}
 @media(prefers-reduced-motion:reduce){.pcard{animation:none}.hostp.flash{animation:none}}
+.topbar{display:flex;align-items:center;gap:8px}.topbar header{flex:1;margin:0 0 6px}
+.tmr{text-align:center;margin:2px 0 4px}.tmr .tm{font-size:2.6rem;letter-spacing:.04em}
+#chatbtn{position:relative;flex:none;width:44px;height:44px;min-height:44px;border-radius:50%;border:1px solid #d4b06a66;background:#ffffff10;color:var(--gold);display:grid;place-items:center;padding:0;transition:background .2s,border-color .2s}
+#chatbtn:hover{background:#d4b06a22}#chatbtn.on{background:#d4b06a33;border-color:var(--gold)}#chatbtn svg{width:22px;height:22px}
+#chatbtn .dot{position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#ff4b57;border:2px solid #17141f;display:none}#chatbtn .dot.on{display:block}
+#chatbtn.ping{animation:chping .6s ease-out 1}@keyframes chping{0%{transform:scale(1)}30%{transform:scale(1.18) rotate(-8deg)}60%{transform:scale(1.08) rotate(6deg)}100%{transform:scale(1)}}
+#chatov{position:fixed;left:0;right:0;top:0;height:var(--vh,100%);z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(5,4,10,.55);visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s}
+#chatov.open{visibility:visible;opacity:1}
+@supports((backdrop-filter:blur(4px)) or (-webkit-backdrop-filter:blur(4px))){#chatov.open{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:rgba(5,4,10,.4)}}
+.chp{display:flex;flex-direction:column;width:100%;max-width:440px;height:min(70vh,520px);max-height:100%;background:rgba(23,20,31,.95);border:1px solid #d4b06a80;border-radius:20px;box-shadow:0 12px 40px #000a;transform:translateY(14px) scale(.98);transition:transform .22s ease-out;overflow:hidden}
+#chatov.open .chp{transform:none}
+@media(min-width:700px){#chatov{align-items:flex-start;justify-content:flex-end;padding-top:70px}}
+.chh{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line)}.chh b{font-size:1.05rem}.chh small{display:block;color:var(--good);font-size:.75rem}
+.chx{background:transparent;border:0;min-width:44px;min-height:44px;color:var(--mute);font-size:1.1rem;padding:0}.chx:hover{background:transparent;color:var(--ink)}
+.chp .msgs{flex:1;max-height:none;padding:10px 14px;margin:0}
+.m{display:flex;flex-direction:column;align-items:flex-start;margin:6px 0}.m.me{align-items:flex-end}
+.m b{font-size:.75rem;color:var(--gold)}.m span{background:#ffffff12;border-radius:14px;padding:7px 12px;max-width:85%;word-break:break-word}.m.me span{background:#d4b06a2e}.m time{font-size:.65rem;color:var(--mute)}
+.chi{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}.chi input{flex:1;margin:0;border-radius:99px;min-width:0}
+.chs{flex:none;width:48px;min-height:48px;border-radius:50%;padding:0;display:grid;place-items:center}.chs svg{width:20px;height:20px}
+#chatov select{margin:6px 10px 0;width:auto}
+body.chatopen{overflow:hidden}
+@media(prefers-reduced-motion:reduce){#chatov,.chp{transition:none}#chatbtn.ping{animation:none}}
 </style></head><body data-phase="lobby">
-<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="inv" role="dialog" aria-label="Investigation result"></div><div id="vic" role="dialog" aria-label="Game over"></div>
-<div id="app"><header id="hd"></header><div id="steps" class="steps"></div><div id="host" class="hide"></div><section id="tbl" class="hide" aria-label="Table"></section><main id="screen"><div class="spin" role="status" aria-label="Loading"></div></main><section id="chatwrap" class="hide"></section></div>
+<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="inv" role="dialog" aria-label="Investigation result"></div><div id="chatov"></div><div id="vic" role="dialog" aria-label="Game over"></div>
+<div id="app"><div class="topbar"><header id="hd"></header><button id="chatbtn" class="hide" onclick="toggleChat()" aria-label="Chat" aria-expanded="false" title="Chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><i id="chatdot" class="dot"></i></button></div><div id="steps" class="steps"></div><div id="tmr" class="hide"><div class="tm" id="t" role="timer" aria-live="off">--:--</div></div><div id="host" class="hide"></div><section id="tbl" class="hide" aria-label="Table"></section><main id="screen"><div class="spin" role="status" aria-label="Loading"></div></main><section id="chatwrap" class="hide"></section></div>
 <script>
 const show=m=>{const s=document.getElementById("screen");if(s&&s.querySelector(".spin")||!s.innerHTML.trim())s.innerHTML='<h1>Something went wrong</h1><p class="panel">'+String(m).replace(/</g,"&lt;")+'</p>'};
 window.addEventListener("error",e=>show(e.message));window.addEventListener("unhandledrejection",e=>show(e.reason&&e.reason.message||e.reason));
@@ -313,7 +335,7 @@ function narr(l){const T=tone(),d=l.data||{},R=x=>x?` They were the ${ROLES[x][0
 
 /* ---------- views ---------- */
 const card=(ic,t,d,cls="ok")=>`<div class="panel ${cls}"><div class="ic">${ic}</div><h2>${esc(t)}</h2><p class="mute">${esc(d)}</p></div>`;
-const timer=()=>`<div class="timer"><div class="tm" id="t" role="timer">--:--</div><div class="tbar"><i id="tb"></i></div></div>`;
+const timer=()=>"";
 const pc=p=>`<button class="pc ${sel===p.uid?"sel":""}" onclick="pick('${p.uid}')" aria-pressed="${sel===p.uid}"><span class="av" style="background:hsl(${hue(p.name)} 45% 32%)">${esc((p.name[0]||"?").toUpperCase())}</span><b>${esc(p.name)}</b></button>`;
 const pick=u=>{sel=sel===u?null:u;render()};
 const RC={mafia:"#e0434d",detective:"#5aa2ea",doctor:"#49c08a",villager:"#d4b06a",jester:"#b987ff"};
@@ -530,6 +552,7 @@ function render(){
  $("hd").innerHTML=head();
  const cur=ph==="defense"||ph==="verdict"?"trial":ph;
  $("steps").innerHTML=TBL.includes(ph)?[["night","Night "+room.round],["day","Day"],["voting","Vote"],["trial","Trial"]].map(x=>`<span class="${x[0]===cur?"on":""}">${x[1]}</span>`).join(""):"";
+ $("tmr").className=TBL.includes(ph)&&!room.reveal_at&&room.phase_ends?"tmr":"hide";tickTimer();
  const rl=rev();
  if(ph==="over"&&!rl){$("tbl").className="hide";$("host").className="hide";showVictory();renderChat();return}
  hideVictory();renderTable();renderHost();
@@ -539,5 +562,37 @@ function render(){
  if(ph==="lobby")qr();
  renderChat();tickTimer();renderInv();
 }
+
+/* ===== floating chat: one overlay, same chat table / same send_chat RPC / same realtime refresh as before ===== */
+let chatOpen=false,chatSeen=null,chatPrev=null,chBuilt=false,chOpts="",chSig="",chJust=false;
+const lastOther=()=>chats.filter(c=>c.uid!==U).reduce((m,c)=>Math.max(m,c.id),0);
+function chatAvail(){if(!room)return false;const p=room.phase;return["day","voting","defense","verdict"].includes(p)||(p==="night"&&myRole()==="mafia")}
+function chatChans(){const p=room.phase,R=myRole();return p==="night"?[["mafia","Mafia only"]]:R==="mafia"?[["day","Village"],["mafia","Mafia only"]]:[["day","Village"]]}
+function toggleChat(v){chatOpen=v===undefined?!chatOpen:v;document.body.classList.toggle("chatopen",chatOpen);$("chatov").classList.toggle("open",chatOpen);const b=$("chatbtn");b.classList.toggle("on",chatOpen);b.setAttribute("aria-expanded",chatOpen);
+ if(chatOpen){chJust=true;chSig="";renderChat();if(window.matchMedia&&matchMedia("(pointer:fine)").matches){const i=$("cin");i&&i.focus()}}}
+function day(){const t=(k,l)=>`<button class="${tab===k?"on":""}" onclick="tab='${k}';render()">${l}</button>`;
+ return`<div class="tabs">${t("report","Report")}${t("players","Players")}</div>`+(tab==="players"?roster():report()+`<p class="mute c">Voting opens when the timer ends.</p>`+(isHost()?`<button class="ghost" onclick="skip()">Skip to voting</button>`:""))}
+function renderChat(){
+ const btn=$("chatbtn"),ov=$("chatov");
+ if(!room||!chatAvail()){btn.classList.add("hide");if(chatOpen)toggleChat(false);return}
+ btn.classList.remove("hide");
+ const ch=chatChans(),key=ch.map(x=>x[0]).join();
+ if(!chBuilt){chBuilt=true;ov.innerHTML=`<div class="chp" role="dialog" aria-label="Chat"><div class="chh"><div><b id="ct">Chat</b><small id="chon"></small></div><button class="chx" onclick="toggleChat(false)" aria-label="Close chat">✕</button></div><ul class="msgs" id="msgs"></ul><select id="cch" onchange="chSig='';renderChat()"></select><div class="chi"><input type="text" id="cin" maxlength="300" placeholder="Message…" enterkeyhint="send" autocomplete="off" onkeydown="if(event.key==='Enter')sendMsg()"><button class="big chs" onclick="sendMsg()" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></div></div>`}
+ if(chOpts!==key){chOpts=key;const sel=$("cch"),cur=sel.value;sel.innerHTML=ch.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("");sel.value=ch.some(c=>c[0]===cur)?cur:ch[0][0];sel.className=ch.length>1?"":"hide"}
+ const last=lastOther();if(chatSeen===null)chatSeen=last;if(chatOpen)chatSeen=last;
+ $("chatdot").className=!chatOpen&&last>chatSeen?"dot on":"dot";
+ if(chatPrev!==null&&last>chatPrev&&!chatOpen){btn.classList.remove("ping");void btn.offsetWidth;btn.classList.add("ping")}chatPrev=last;
+ if(!chatOpen)return;
+ const c=$("cch").value,alive=me()?.alive,sig=c+"|"+chats.length+"|"+(chats.length?chats[chats.length-1].id:0)+"|"+alive;
+ $("ct").textContent=c==="mafia"?"🔪 Mafia chat":"💬 Village chat";
+ $("chon").textContent="● "+players.filter(p=>p.connected||p.is_bot).length+" online";
+ const inp=$("cin");inp.disabled=!alive;inp.placeholder=alive?"Message…":"You are out of the game";
+ if(sig===chSig)return;chSig=sig;
+ const m=$("msgs"),end=chJust||m.scrollTop+m.clientHeight>=m.scrollHeight-24;chJust=false;
+ m.innerHTML=chats.filter(x=>x.channel===c).map(x=>{const mine=x.uid===U,t=new Date(x.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return`<li class="m ${mine?"me":""}">${mine?"":`<b>${esc(x.name)}</b>`}<span>${esc(x.body)}</span><time>${t}</time></li>`}).join("")||'<li class="mute c">No messages yet.</li>';
+ if(end)m.scrollTop=m.scrollHeight;
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&chatOpen)toggleChat(false)});
+if(window.visualViewport){const vv=window.visualViewport,f=()=>document.documentElement.style.setProperty("--vh",vv.height+"px");vv.addEventListener("resize",f);f()}
 </script>
 </body></html>
