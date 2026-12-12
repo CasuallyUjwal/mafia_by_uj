@@ -143,4 +143,479 @@ body.chatopen{overflow:hidden}
 .play .steps{margin:0 0 4px}.play .steps span{padding:4px 0;font-size:.7rem}
 .play .panel{padding:8px 12px;margin:6px 0}.play h2{font-size:1.1rem;margin:0 0 4px}.play p{margin:.2rem 0}
 .play .tmr{margin:0}.play .tmr .tm{font-size:2rem;line-height:1.1}
-.play .hostp{padding:4px 10px;margin:4px 0}.play .hostp p{font-size:.85rem;line-height:1.25}.play .hostp small{font-size
+.play .hostp{padding:4px 10px;margin:4px 0}.play .hostp p{font-size:.85rem;line-height:1.25}.play .hostp small{font-size:.6rem}
+.play .tbl{margin:2px auto 16px}.play .moon{width:44px;height:44px;margin:4px auto;box-shadow:0 0 24px 6px #e8e0c830,inset -8px -4px 0 #cfc5a6}
+.play .ic{font-size:1.8rem}.play .tabs{margin:4px 0}.play .tabs button{min-height:40px}
+.play button.big{min-height:48px;margin-top:6px}.play .grid{gap:6px;margin-top:6px}.play .pc{min-height:48px;padding:4px 10px}.play .vp{margin:2px 0;font-size:.95rem}
+.play .vch{margin-top:6px}.play .panel .mute.small{margin:0}
+.tmr{position:relative}#rbadge{position:absolute;left:0;top:50%;transform:translateY(-50%)}
+.play .grid{grid-template-columns:repeat(3,1fr)}.play .av{width:30px;height:30px;font-size:.85rem}.play .pc{gap:6px;padding:4px 8px}
+@media(max-width:420px){.chip{letter-spacing:.06em}}
+button.vel{background:#8e1a22}button.vsp{background:#2f7a56}button.vel:hover:not(:disabled){background:#a3222b}button.vsp:hover:not(:disabled){background:#38906a}
+</style></head><body data-phase="lobby">
+<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="inv" role="dialog" aria-label="Investigation result"></div><div id="chatov"></div><div id="vic" role="dialog" aria-label="Game over"></div>
+<div id="app"><div class="topbar"><header id="hd"></header><button id="chatbtn" class="hide" onclick="toggleChat()" aria-label="Chat" aria-expanded="false" title="Chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><i id="chatdot" class="dot"></i></button></div><div id="steps" class="steps"></div><div id="tmr" class="hide"><span id="rbadge"></span><div class="tm" id="t" role="timer" aria-live="off">--:--</div></div><div id="host" class="hide"></div><section id="tbl" class="hide" aria-label="Table"></section><main id="screen"><div class="spin" role="status" aria-label="Loading"></div></main><section id="chatwrap" class="hide"></section></div>
+<script>
+const show=m=>{const s=document.getElementById("screen");if(s&&s.querySelector(".spin")||!s.innerHTML.trim())s.innerHTML='<h1>Something went wrong</h1><p class="panel">'+String(m).replace(/</g,"&lt;")+'</p>'};
+window.addEventListener("error",e=>show(e.message));window.addEventListener("unhandledrejection",e=>show(e.reason&&e.reason.message||e.reason));
+const CFG=window.MAFIA_CONFIG||{},URL_=CFG.SUPABASE_URL,KEY=CFG.SUPABASE_ANON_KEY;
+if(!URL_||!KEY)throw new Error("config.js is missing or broken. Check its quotes, commas and the closing };");
+if(typeof supabase==="undefined")throw new Error("The Supabase library did not load. Check your connection and reload.");
+/* Some browsers send database requests with only the public key (no user token), so the server sees "nobody signed in".
+   We keep the guest token ourselves and force it onto every /rest/ request. */
+let ACCESS=null;
+const SB=supabase.createClient(URL_,KEY,{global:{fetch:(u,o={})=>{const h=new Headers(o.headers||{});if(ACCESS&&String(u).includes("/rest/v1/"))h.set("Authorization","Bearer "+ACCESS);return fetch(u,{...o,headers:h})}}});
+SB.auth.onAuthStateChange((ev,ss)=>{ACCESS=ss?.access_token||null;try{SB.realtime.setAuth(ACCESS)}catch(e){}});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ROLES={villager:["Villager","good","🧑‍🌾","You have no night power. At night, stay quiet. By day, find the Mafia and vote them out."],detective:["Sheriff","good","⭐","Your card is a KING. Each night, investigate one player and learn privately whether they are Mafia."],doctor:["Angel","good","😇","Your card is an ACE. Each night, protect one player (yourself included). Not the same player two nights in a row."],mafia:["Mafia","evil","🃏","Your card is a JOKER. Each night, pick a victim with your team. By day, blend in."],jester:["Jester","neutral","🃏","You win alone if the village votes you out. Act suspicious, but not too much."]};
+const TONES={
+dramatic:{start:"The game begins. Trust no one.",night:"Darkness falls over the village.",day:"Dawn breaks, pale and cold.",dead:n=>`${n} was found lifeless at first light.`,none:"Against all odds, everyone survives the night.",saved:"A shadow struck in the dark, but a healer’s hand stood in the way.",voting:"The time for talk is over. Cast your votes.",vote:n=>`The village has spoken. ${n} is cast out.`,tie:"The village is split. No one is cast out."},
+horror:{start:"The doors lock behind you.",night:"The fog thickens. Something stirs.",day:"Sunlight reveals what the night left behind.",dead:n=>`${n} will never speak again.`,none:"The night passes in dreadful silence.",saved:"Claws scraped at a door, but it held.",voting:"The mob gathers. Choose.",vote:n=>`${n} is dragged to the gallows.`,tie:"The mob falters. The gallows stay empty."},
+funny:{start:"Welcome to murder night. Snacks are optional.",night:"Lights out, everyone.",day:"Rise and shine, survivors.",dead:n=>`${n} did not make it to breakfast.`,none:"Nobody died. Disappointing, honestly.",saved:"The Mafia tried. The Angel said “not today.”",voting:"Time to point fingers, legally.",vote:n=>`${n} has been voted off the island.`,tie:"A tie! Democracy shrugs."}};
+let code=null,U=null,room=null,players=[],secrets=[],mates=[],logs=[],chats=[],res=[];
+let acted={},voted={},intro={},sel=null,tab="report",prev=null,lastKey="",skew=0,first=true,seen=new Set(),lastPoke=0,snd=false,AC=null,chKey="",started=false;
+let cfgD={det:true,doc:true,jes:false,reveal:true,tone:"dramatic",disc:120,night:60,vote:45};
+const sv=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const ld=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+let et,lf="",lft=0;const flash=m=>{if(m===lf&&Date.now()-lft<8000)return;lf=m;lft=Date.now();$("err").innerHTML=`<p class="err" role="alert">${esc(m)}</p>`;clearTimeout(et);et=setTimeout(()=>$("err").innerHTML="",5500)};
+const FR={"sign in first":"Sign-in did not complete. Reload the page and try again.","not night":"It isn’t night any more.","not voting phase":"Voting isn’t open right now.","voting closed":"Voting is closed. Results are coming.","not alive":"You are out of the game.","game already started":"That game already started.","room not found":"Room not found. Check the code.","name taken":"That nickname is taken in this room.","room full":"That room is full.","need at least 5 players":"You need at least 5 players. Add bots to fill the room."};
+const bar=on=>$("bar").classList.toggle("on",on);
+async function call(fn,args,q){if(!q)bar(1);const{data,error}=await SB.rpc(fn,args);if(!q)bar(0);if(error){if(!q)flash(FR[error.message]||error.message);return null}return data??true}
+async function syncClock(){try{const t0=Date.now(),{data,error}=await SB.rpc("server_time"),t1=Date.now();if(!error&&data)skew=new Date(data)-(t0+t1)/2}catch(e){}}
+const tone=()=>TONES[room?.cfg?.tone]||TONES.dramatic;
+const me=()=>players.find(p=>p.uid===U),myRole=()=>secrets.find(s=>s.uid===U)?.role,isHost=()=>room&&room.host===U,pname=u=>players.find(p=>p.uid===u)?.name||"?";
+const hue=s=>[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
+
+/* ---------- boot & sync ---------- */
+async function boot(){
+ let{data:{session}}=await SB.auth.getSession();ACCESS=session?.access_token||ACCESS;
+ if(!session){const{data:sd,error}=await SB.auth.signInAnonymously();ACCESS=sd?.session?.access_token||ACCESS;if(error){$("screen").innerHTML=`<h1>Setup needed</h1><p class="panel">${esc(error.message)}. Enable Anonymous sign-ins in Supabase (Authentication, Providers).</p>`;return}}
+ U=(await SB.auth.getUser()).data.user.id;
+ const q=new URLSearchParams(location.search).get("room"),s=ld("mafia_room");
+ if(s){code=s;await reload();if(!room){code=null;sv("mafia_room",null)}}
+ if(!room)return home(q);
+ await syncClock();start();render();prev=room.phase;
+}
+function home(q){
+ $("hd").innerHTML="";$("steps").innerHTML="";$("chatwrap").className="hide";document.body.dataset.phase="lobby";
+ $("screen").innerHTML=`<div class="moon"></div><h1 class="c">Mafia<br>Online</h1><p class="mute c">Everyone plays on their own phone. Secrets stay on the server.</p>
+ <div class="panel"><label>Your nickname<input type="text" id="nm" maxlength="16" autocomplete="nickname" value="${esc(ld("mafia_name")||"")}"></label>
+ <button class="big" onclick="mk()">Create private room</button></div>
+ <div class="panel"><label>Room code<input type="text" id="rc" maxlength="6" value="${esc(q||"")}" style="text-transform:uppercase;letter-spacing:.2em"></label>
+ <button class="big" onclick="jn()">Join room</button></div>`;
+}
+const nick=()=>{const n=$("nm").value.trim();if(!n){flash("Enter a nickname first.");return null}sv("mafia_name",n);return n};
+async function mk(){const n=nick();if(!n)return;const c=await call("create_room",{p_name:n,p_cfg:cfgD});if(c&&c!==true)enter(c)}
+async function jn(){const n=nick();if(!n)return;const c=$("rc").value.trim().toUpperCase();if(c.length!==6)return flash("Room codes have 6 characters.");if(await call("join_room",{c,p_name:n}))enter(c)}
+async function enter(c){code=c;sv("mafia_room",c);await reload();await syncClock();start();prev=room?room.phase:null;render()}
+function leave(){sv("mafia_room",null);location.href=location.pathname}
+let dt=null;
+function start(){
+ if(started)return;started=true;
+ const ch=SB.channel("room-"+code);
+ for(const[t,f]of[["rooms","code"],["players","room_code"],["log","room_code"],["chat","room_code"],["private_results","room_code"]])
+  ch.on("postgres_changes",{event:"*",schema:"public",table:t,filter:`${f}=eq.${code}`},()=>{clearTimeout(dt);dt=setTimeout(refresh,150)});
+ ch.subscribe();
+ setInterval(syncClock,30000);
+ setInterval(async()=>{if(!code)return;await call("heartbeat",{c:code},1);await maybePoke();await refresh()},3000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+ setInterval(tickTimer,1000);
+}
+let lastOrd=0,inflight=null,again=false;
+/* Order of states inside one game. The voting countdown is its own step, so a snapshot taken before it can never replace one taken after it. */
+const ordOf=r=>r.round*100+({night:10,day:20,voting:30,defense:50,verdict:60,over:90}[r.phase]||0)+(r.phase==="voting"&&r.reveal_at?1:0)+((r.phase==="defense"||r.phase==="verdict")?Math.min(r.trial_idx||0,9):0);
+const tid=()=>(logs[0]?.id||0)+":"+room.round+":"+room.phase; // unique id of one phase transition
+/* One snapshot per call: rooms first, everything else after it, then ONE synchronous commit.
+   A snapshot older than the phase already applied is dropped, so a slow response can never move the game backwards. */
+async function reload(){
+ if(!code)return false;
+ const r=await SB.from("rooms").select("code,host,cfg,phase,round,phase_ends,winner,reveal_at,votes_in,result_until,accused,trial_idx").eq("code",code).maybeSingle();
+ if(r.error)flash("Database error: "+r.error.message+". Run the voting patches in Supabase.");
+ if(!r.data)return false;
+ const[p,l,c,s,pr]=await Promise.all([
+  SB.from("players").select("uid,name,alive,connected,is_bot,voted").eq("room_code",code).order("name"),
+  SB.from("log").select("*").eq("room_code",code).order("id"),
+  SB.from("chat").select("*").eq("room_code",code).order("id"),
+  SB.from("secrets").select("uid,role,card").eq("room_code",code),
+  SB.from("private_results").select("*").eq("room_code",code)]);
+ if(p.error)flash("Database error: "+p.error.message);
+ const S=s.data||[];let M=[];
+ if(S.find(x=>x.uid===U)?.role==="mafia"&&r.data.phase!=="lobby"){const m=await SB.rpc("mafia_mates",{c:code});M=m.data||[]}
+ const o=ordOf(r.data);
+ if(r.data.phase!=="lobby"&&o<lastOrd)return false; // stale snapshot
+ lastOrd=r.data.phase==="lobby"?0:o;
+ room=r.data;players=p.data||[];logs=l.data||[];chats=c.data||[];secrets=S;res=pr.data||[];mates=M;
+ if(room.phase==="lobby"&&room.cfg)cfgD={...cfgD,...room.cfg};
+ return true;
+}
+/* Single-flight: never two reloads in parallel. Extra calls (realtime duplicates, polls, timers) are merged into one follow-up run. */
+function refresh(){if(inflight){again=true;return inflight}inflight=(async()=>{try{do{again=false;await refreshOnce()}while(again)}finally{inflight=null}})();return inflight}
+async function refreshOnce(){
+ if(!await reload()||!room)return;
+ if(prev!==null&&room.phase!==prev){if(room.phase==="over")vAnim=true;if(prev==="voting"&&(room.phase==="night"||room.phase==="over")){liveRev=true;revFirst=Date.now()}sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=tid();else cine(room.phase)}}
+ if(room.phase==="lobby"){acted={};voted={};intro={};liveRev=false;clearTimeout(revT);revT=null;pendingCine=null;resId=null}
+ prev=room.phase;
+ const key=[room.phase,room.round,room.winner,room.votes_in,room.reveal_at,players.map(p=>p.uid+p.alive+p.connected).join(),logs.length,res.length,secrets.length,mates.length].join("|");
+ if(key!==lastKey){lastKey=key;render()}else{renderChat();renderInv()}
+}
+
+/* Timing. The server ends a night/vote as soon as every actor has acted, and bots act on the first poke().
+   So clients hold back poke() until a minimum share of the phase has elapsed, or the timer ran out. */
+const dur=()=>{const c=room.cfg||{},p=room.phase;return p==="night"?(+c.night||60):p==="voting"?(+c.vote||45):p==="defense"?(+c.defense||30):p==="verdict"?(+c.verdict||20):(+c.disc||120)};
+const rem=()=>room&&room.phase_ends?(new Date(room.phase_ends)-(Date.now()+skew))/1000:0;
+const sNow=()=>Date.now()+skew,cd=()=>room&&room.reveal_at?(new Date(room.reveal_at)-sNow())/1000:0;
+function canPoke(){if(!room||["lobby","over"].includes(room.phase))return false;if(room.phase==="voting"&&room.reveal_at)return cd()<=0;const r=rem();if(r<=0)return true;if(room.phase==="day")return false;return dur()-r>=Math.min(room.phase==="night"?20:12,dur()*.4)}
+async function maybePoke(){if(canPoke()){lastPoke=Date.now();await call("poke",{c:code},1)}}
+async function tickTimer(){
+ if(!room)return;
+ const n=$("cd");
+ if(n&&room.reveal_at){const v=Math.max(0,Math.ceil(cd()));if(n.textContent!=v){n.textContent=v;n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");cdTick(v)}}
+ const e=$("t");
+ if(e&&room.phase_ends){const r=Math.max(0,Math.round(rem()));e.textContent=Math.floor(r/60)+":"+String(r%60).padStart(2,"0");e.classList.toggle("low",r<=10);const b=$("tb");if(b)b.style.width=Math.min(100,100*r/dur())+"%"}
+ const due=room.phase==="voting"&&room.reveal_at?cd()<=0:rem()<=0;
+ if(room.phase_ends&&due&&Date.now()-lastPoke>2500&&canPoke()){await maybePoke();refresh()}
+}
+
+/* ---------- cinematic victory (all data comes from server state: room.winner, secrets, players, logs) ---------- */
+function hideVictory(){const v=$("vic");if(v.className){v.className="";v.innerHTML="";document.body.style.overflow=""}}
+function fx(w){const n=w==="mafia"?16:46,C=w==="village"?["#d4b06a","#6fbf93","#f1eadc","#e8c97a"]:["#c58cff","#d4b06a","#ff7ac3"];
+ return Array.from({length:n},(_,i)=>{const L=(i*53+11)%100,D=(i%9)*.6;
+  if(w==="mafia")return i<8?`<i class="sm" style="left:${(i*37)%90}%;animation-delay:${D}s"></i>`:`<i class="em" style="left:${L}%;animation-delay:${D}s"></i>`;
+  return`<i class="cf" style="left:${L}%;background:${C[i%C.length]};animation-delay:${D}s;animation-duration:${4+(i%4)}s"></i>`}).join("")}
+function showVictory(){
+ const v=$("vic"),w=room.winner,key=code+"|"+(logs[0]?.id),play=vAnim&&vKey!==key;vKey=key;
+ if(play){vAnim=false;sfx("win_"+(w==="village"?"town":w))}
+ const good=r=>["villager","detective","doctor"].includes(r),role=p=>secrets.find(s=>s.uid===p.uid)?.role,isW=p=>w==="mafia"?role(p)==="mafia":w==="jester"?role(p)==="jester":good(role(p));
+ let win=players.filter(p=>isW(p)&&p.alive);if(!win.length)win=players.filter(isW);
+ const T={village:["TOWN WINS!","The village survived the night."],mafia:["MAFIA WINS!","The shadows have taken the town."],jester:["JESTER WINS!","The fool had the last laugh."]}[w]||["GAME OVER",""];
+ const F={village:"Town",mafia:"Mafia",jester:"Jester"}[w]||"?",al=players.filter(p=>p.alive).length,vr=logs.filter(l=>["trial","no_trial","voted_out","tie"].includes(l.kind)).length;
+ const B=2.5+win.length*.35+.5,st=[["Players",players.length],["Winner",F],["Survivors",al],["Eliminated",players.length-al],["Voting rounds",vr],["Rounds played",room.round]];
+ const rc=p=>{const r=ROLES[role(p)];return r?`${r[2]} ${r[0]}`:"?"},h=isHost();
+ v.className="on "+w+(play?"":" still");document.body.style.overflow="hidden";
+ v.innerHTML=`<div class="vbg"></div><div class="fx" aria-hidden="true">${fx(w)}</div>
+ <button class="vm" onclick="toggleSound()" aria-label="Sound ${snd?"on":"off"}">${snd?"🔊":"🔇"}</button>
+ <div class="vc"><p class="vk rv2" style="--d:.7s">${esc(F.toUpperCase())} VICTORY</p><h1 class="vt rv2" style="--d:.9s">${T[0]}</h1><p class="vs rv2" style="--d:1.8s">${T[1]}</p>
+ <p class="vl rv2" style="--d:2.2s">${w==="mafia"?"Surviving Mafia":w==="jester"?"The winner":"Surviving innocents"}</p>
+ <div class="wg">${win.map((p,i)=>`<div class="wc rv2" style="--d:${2.5+i*.35}s"><span class="av" style="background:hsl(${hue(p.name)} 45% 32%)">${esc((p.name[0]||"?").toUpperCase())}</span><b>${esc(p.name)}</b><small>${rc(p)}</small></div>`).join("")}</div>
+ <p class="vl rv2" style="--d:${B}s">Match summary</p>
+ <div class="sg">${st.map((x,i)=>`<div class="sc rv2" style="--d:${B+.1+i*.15}s"><b>${esc(x[1])}</b><small>${x[0]}</small></div>`).join("")}</div>
+ <div class="panel rv2" style="--d:${B+1.1}s"><h2>All roles</h2>${players.map(p=>`<p class="${p.alive?"":"x"}">${esc(p.name)} <span class="mute">${rc(p)}${p.alive?"":" (eliminated)"}</span></p>`).join("")}</div>
+ <div class="rv2" style="--d:${B+1.5}s"><button class="vbtn" onclick="playAgain()" ${h?"":"disabled"}>PLAY AGAIN</button><button class="vbtn alt" onclick="rematch()" ${h?"":"disabled"}>RETURN TO LOBBY</button>
+ ${h?"":'<p class="mute c small">Waiting for the host to choose. You will be moved automatically.</p><button class="ghost" onclick="leave()">Leave room</button>'}</div></div>`;
+}
+async function playAgain(){if(await call("rematch",{c:code}))await call("start_game",{c:code});refresh()}
+/* ---------- private investigation result (row exists only for the detective who investigated; RLS: uid=auth.uid()) ---------- */
+let dis={},invKey=null;
+function renderInv(){
+ const e=$("inv");if(!e||!room)return;
+ const r=["night","day","voting"].includes(room.phase)?res.filter(x=>x.uid===U).sort((a,b)=>b.round-a.round)[0]:null;
+ const k=r?code+"|"+(logs[0]?.id)+"|"+r.round:null;
+ if(!r||dis[k]||ld("mafia_dis_"+k)){if(e.className){e.className="";e.innerHTML=""}invKey=null;return}
+ if(invKey===k)return;invKey=k;const m=r.is_mafia;
+ e.className="on "+(m?"bad":"ok");
+ e.innerHTML=`<div class="ib2"><p class="mute">Investigation result</p><div class="iic">${m?"🔴":"🟢"}</div><h2>${esc(pname(r.target))}</h2><div class="ivt">${m?"MAFIA DETECTED":"NOT MAFIA"}</div><p class="mute">${m?"This player belongs to the Mafia.":"This player is not part of the Mafia."}</p><button class="big" onclick="dismissInv('${k}')">Continue</button></div>`}
+function dismissInv(k){dis[k]=1;sv("mafia_dis_"+k,"1");renderInv()}
+/* ---------- result reveal: shown for 4s after the vote is tallied, timed from the server log timestamp ---------- */
+let revT=null,pendingCine=null,vAnim=false,vKey=null;
+let liveRev=false,revFirst=0,resId=null;
+const revLeft=()=>Math.max(new Date(room.result_until)-sNow(),liveRev?revFirst+5000-Date.now():0);
+function rev(){if(!room||!room.result_until||!["night","over"].includes(room.phase))return null;const l=[...logs].reverse().find(x=>x.kind==="voted_out"||x.kind==="tie");
+ return l&&l.round===(room.phase==="night"?room.round-1:room.round)&&revLeft()>0?l:null}
+function armReveal(){const l=rev();if(!l||revT)return;sfx("reveal");const ms=revLeft()+80;
+ revT=setTimeout(()=>{revT=null;liveRev=false;lastKey="";const p=pendingCine;pendingCine=null;if(p&&p===tid()&&(room.phase==="night"||room.phase==="day"))cine(room.phase);render()},ms)}
+function resultView(l){const d=l.data||{},out=l.kind==="voted_out",any=(d.votes||[]).some(x=>x.to);
+ const ps=Array.from({length:14},(_,i)=>`<i style="left:${(i*37+5)%100}%;animation-delay:${(i%7)*.7}s"></i>`).join("");
+ return`<div class="rv"><div class="ptc">${ps}</div><p class="mute c rvk">THE VILLAGE HAS SPOKEN</p><div class="rvn">${out?esc(d.name):any?"A tie":"No one voted"}</div><h2 class="c">${out?"was eliminated":any?"The village is split. Nobody is eliminated.":"Nobody is eliminated."}</h2>${out&&d.role?`<p class="rvr c">${ROLES[d.role][2]} They were the ${ROLES[d.role][0]}</p>`:""}<p class="small mute c">${esc(vl(d.votes))}</p></div>`}
+/* ---------- cinematic + sound ---------- */
+let cineId=null,cineT=null;
+/* Exactly one lifecycle per transition id. Same id again = ignored. A newer id replaces the overlay cleanly.
+   Ends on the CSS animationend event; the timer is only a fallback and is cleared/replaced with it. */
+function cine(k){
+ const id=tid();if(cineId===id)return;cineId=id;
+ const e=$("cine"),n=k==="night";
+ clearTimeout(cineT);e.className="";void e.offsetWidth;
+ e.innerHTML=`<div class="orb"></div><h1>${n?"NIGHT FALLS":"DAY BREAKS"}</h1><p>${n?"Night":"Day"} ${room.round}</p>`;
+ e.className="show "+k;
+ e.onanimationend=ev=>{if(ev.target===e&&cineId===id)endCine(e)};
+ cineT=setTimeout(()=>{if(cineId===id)endCine(e)},3600);
+ sfx(k);
+}
+function endCine(e){clearTimeout(cineT);e.className="";e.innerHTML=""}
+function tn(f,t,d,v=.07){const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,AC.currentTime+t);g.gain.linearRampToValueAtTime(v,AC.currentTime+t+.1);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t+d);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+d+.1)}
+function sfx(k){if(!snd||!AC)return;try{(({night:[220,165,123,98],reveal:[131,98],win_town:[392,494,587,784,988],win_mafia:[110,104,98,73],win_jester:[523,659,523,784]})[k]||[262,330,392,523]).forEach((f,i)=>tn(f,i*.55,1.1))}catch(e){}}
+function cdTick(n){if(snd&&AC)try{tn(n>1?330:523,0,.3)}catch(e){}}
+function toggleSound(){snd=!snd;if(snd&&!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(snd)sfx("day");render()}
+
+/* ---------- narration ---------- */
+const vl=()=>""; // individual ballots are never rendered (aggregate totals only: see tot())
+function narr(l){const T=tone(),d=l.data||{},R=x=>x?` They were the ${ROLES[x][0]}.`:"";
+ return({start:()=>T.start,night:()=>`Night ${l.round}. ${T.night}`,day:()=>`Day ${l.round}. ${T.day}`,death:()=>T.dead(d.name)+R(d.role),no_death:()=>T.none,saved:()=>T.saved,voting:()=>T.voting,tie:()=>T.tie+vl(d.votes),voted_out:()=>T.vote(d.name)+R(d.role)+vl(d.votes),win:()=>({village:"The Village wins.",mafia:"The Mafia wins.",jester:"The Jester wins."})[d.winner]})[l.kind]?.()||""}
+
+/* ---------- views ---------- */
+const card=(ic,t,d,cls="ok")=>`<div class="panel ${cls}"><div class="ic">${ic}</div><h2>${esc(t)}</h2><p class="mute">${esc(d)}</p></div>`;
+const timer=()=>"";
+const pc=p=>`<button class="pc ${sel===p.uid?"sel":""}" onclick="pick('${p.uid}')" aria-pressed="${sel===p.uid}"><span class="av" style="background:hsl(${hue(p.name)} 45% 32%)">${esc((p.name[0]||"?").toUpperCase())}</span><b>${esc(p.name)}</b></button>`;
+const pick=u=>{sel=sel===u?null:u;render()};
+const RC={mafia:"#e0434d",detective:"#5aa2ea",doctor:"#49c08a",villager:"#d4b06a",jester:"#b987ff"};
+function badge(){const R=myRole();if(!R||!["night","day","voting"].includes(room.phase))return"";const r=ROLES[R];return`<span class="rb" style="--c:${RC[R]||"#aaa"}" title="Your role">${r[2]} ${r[0]}</span>`}
+function head(){
+ const ph=room.phase,S=[["night","Night"],["day","Day"],["voting","Vote"]];
+ return`<span class="chip">ROOM ${esc(code)}</span><span style="flex:1"></span><button class="ib" onclick="toggleSound()" aria-label="Sound ${snd?"on":"off"}">${snd?"🔊":"🔇"}</button><button class="ib" onclick="leave()" aria-label="Leave room">Leave</button>`;
+}
+function render(){
+ if(!room)return;const ph=room.phase;document.body.dataset.phase=ph;
+ $("hd").innerHTML=head();
+ $("steps").innerHTML=["night","day","voting"].includes(ph)?[["night","Night "+room.round],["day","Day"],["voting","Vote"]].map(x=>`<span class="${x[0]===ph?"on":""}">${x[1]}</span>`).join(""):"";
+ const rl=rev();
+ if(ph==="over"&&!rl){showVictory();renderChat();return}
+ hideVictory();
+ if(rl&&resId===rl.id){armReveal();return}
+ resId=rl?rl.id:null;
+ $("screen").innerHTML=rl?resultView(rl):({lobby,night,day,voting,over})[ph]();armReveal();
+ if(ph==="lobby")qr();
+ renderChat();tickTimer();renderInv();
+}
+function roleCard(R){const r=ROLES[R]||ROLES.villager;return`<div class="panel role ${r[1]}"><div class="ic">${r[2]}</div><h2>You are the ${r[0]}</h2><p>${r[3]}</p>${R==="mafia"?`<p><b>Your team:</b> ${mates.filter(m=>m.uid!==U).map(m=>esc(m.name)).join(", ")||"you work alone"}</p>`:""}</div>`}
+function lobby(){
+ const h=isHost(),c=cfgD,link=location.origin+location.pathname+"?room="+code;
+ return`<h1 class="c">Lobby</h1><p class="mute c">Share this code or QR code. Everyone joins on their own device.</p>
+ <div class="code">${esc(code)}</div><div id="qr" style="display:flex;justify-content:center;margin:10px 0"></div>
+ <button class="ghost" onclick="share()">Share invite link</button>
+ <div class="panel"><h2>Players (${players.length}/25)</h2>${players.map(p=>`<p>${esc(p.name)}${p.uid===room.host?" 👑":""}${p.is_bot?" 🤖":""} <span class="off">${p.connected?"":"offline"}</span>${h&&p.uid!==U?` <button class="ib" onclick="rm('${p.uid}')">Remove</button>`:""}</p>`).join("")}
+ ${h?`<button class="ghost" onclick="addBot()" ${players.length>=25?"disabled":""}>Add bot</button><button class="ghost" onclick="fillBots()" ${players.length>=5?"disabled":""}>Fill to 5 with bots</button>`:""}</div>
+ ${h?`<div class="panel"><h2>Rules</h2>
+ <label class="row"><input type="checkbox" ${c.det?"checked":""} onchange="cf('det',this.checked)"> Sheriff</label>
+ <label class="row"><input type="checkbox" ${c.doc?"checked":""} onchange="cf('doc',this.checked)"> Angel</label>
+ <label class="row"><input type="checkbox" ${c.jes?"checked":""} onchange="cf('jes',this.checked)"> Jester (7+ players)</label>
+ <label class="row"><input type="checkbox" ${c.reveal?"checked":""} onchange="cf('reveal',this.checked)"> Reveal roles of the dead</label>
+ <label>Narrator<select onchange="cf('tone',this.value)">${["dramatic","horror","funny"].map(t=>`<option ${c.tone===t?"selected":""}>${t}</option>`).join("")}</select></label>
+ ${[["night","Night timer (seconds)",[30,60,90]],["disc","Discussion timer (seconds)",[60,120,180,300]],["vote","Voting timer (seconds)",[30,45,90]]].map(([k,l,o])=>`<label>${l}<select onchange="cf('${k}',+this.value)">${o.map(x=>`<option ${c[k]===x?"selected":""}>${x}</option>`).join("")}</select></label>`).join("")}</div>
+ <button class="big" onclick="go()" ${players.length<5?"disabled":""}>${players.length<5?`Need ${5-players.length} more player${5-players.length>1?"s":""}`:"Start game"}</button>`:`<div class="panel ok"><div class="spin" style="margin:10px auto"></div><p class="mute">Waiting for the host to start…</p></div>`}`;
+}
+function qr(){const e=$("qr");if(e&&typeof QRCode!=="undefined"){e.innerHTML="";new QRCode(e,{text:location.origin+location.pathname+"?room="+code,width:150,height:150,colorDark:"#000",colorLight:"#fff"})}}
+async function share(){const u=location.origin+location.pathname+"?room="+code;try{if(navigator.share)await navigator.share({title:"Join my Mafia game",url:u});else{await navigator.clipboard.writeText(u);flash("Invite link copied.")}}catch(e){}}
+function night(){
+ const R=myRole()||"villager",a=me()?.alive,k=room.round;
+ if(!a)return card("💀","You are out of the game","Watch in silence. The living decide the rest.","ok")+timer();
+ if(k===1&&!intro[code])return roleCard(R)+`<button class="big" onclick="intro[code]=true;render()">I understand, begin the night</button>`+timer();
+ const T=timer(),alive=players.filter(p=>p.alive);
+ if(R==="mafia"){if(acted[code+k])return card("🔒","Choice locked in","Talk with your team in the Mafia chat below.")+T;
+  return`<div class="panel"><h2>🔪 Choose tonight’s victim</h2><p class="mute">Your team: ${mates.filter(m=>m.uid!==U).map(m=>esc(m.name)).join(", ")||"just you"}. Agree in the private chat below, then each of you confirms.</p><div class="grid">${alive.filter(p=>!mates.some(m=>m.uid===p.uid)).map(pc).join("")}</div><button class="big" ${sel?"":"disabled"} onclick="act()">Confirm victim</button></div>`+T}
+ if(R==="doctor"){if(acted[code+k])return card("🔒","Protection set","Wait for dawn.")+T;
+  return`<div class="panel"><h2>🩺 Who do you protect?</h2><p class="mute">You may protect yourself, but not the same player two nights in a row.</p><div class="grid">${alive.map(pc).join("")}</div><button class="big" ${sel?"":"disabled"} onclick="act()">Confirm protection</button></div>`+T}
+ if(R==="detective"){const r=res.find(x=>x.round===k&&x.uid===U);
+  if(r)return`<div class="panel ${r.is_mafia?"dead":"ok"}"><div class="ic">${r.is_mafia?"🔪":"✅"}</div><h2>${esc(pname(r.target))}</h2><p>${r.is_mafia?"is part of the Mafia.":"is not Mafia."}</p></div>`+T;
+  return`<div class="panel"><h2>🕵️ Who do you investigate?</h2><p class="mute">You will learn if they are Mafia.</p><div class="grid">${alive.filter(p=>p.uid!==U).map(pc).join("")}</div><button class="big" ${sel?"":"disabled"} onclick="act()">Investigate</button></div>`+T}
+ return`<div class="moon"></div>`+card("🌙","The village sleeps","Stay quiet. Others are acting in the dark. Dawn comes when the timer ends or everyone has acted.")+T;
+}
+async function act(){if(!sel)return;const t=sel;if(await call("submit_night",{c:code,t})){acted[code+room.round]=true;sel=null;await refresh();render()}}
+function report(){
+ const L=logs.filter(l=>l.round===room.round&&["death","no_death","saved"].includes(l.kind)),l=L[L.length-1];
+ if(!l)return card("🌅","Dawn breaks","Discuss what you know.");
+ if(l.kind==="death")return`<div class="panel dead"><div class="ic">☠️</div><h2>${esc(l.data.name)} was killed</h2><p>${esc(narr(l))}</p></div>`;
+ if(l.kind==="saved")return`<div class="panel ok"><div class="ic">🛡️</div><h2>No one died</h2><p>${esc(narr(l))}</p></div>`;
+ return`<div class="panel ok"><div class="ic">🌅</div><h2>A quiet night</h2><p>${esc(narr(l))}</p></div>`;
+}
+const roster=()=>`<div class="panel"><h2>Players</h2>${players.map(p=>`<p class="${p.alive?"":"x"}">${esc(p.name)}${p.is_bot?" 🤖":""}${p.alive?"":" 💀"} <span class="off">${p.connected?"":"offline"}</span></p>`).join("")}<p class="small mute">${players.filter(p=>p.alive).length} alive</p></div>`;
+function day(){
+ const R=myRole(),t=(k,l)=>`<button class="${tab===k?"on":""}" onclick="tab='${k}';render()">${l}</button>`;
+ return`<div class="tabs">${t("report","Report")}${t("chat","Discuss")}${t("players","Players")}</div>`+timer()+
+ (tab==="report"?report()+`<p class="mute c">Voting opens when the timer ends.</p>`+(isHost()?`<button class="ghost" onclick="skip()">Skip to voting</button>`:""):tab==="players"?roster():`<p class="mute c">Accuse, defend, bluff.</p>`);
+}
+const prog=()=>`<p class="vp c">Votes submitted: <b>${room.votes_in||0}/${players.filter(p=>p.alive).length}</b></p>`;
+function countdownView(){return`<div class="cdw"><p class="mute c">All votes are in</p><div class="cdn" id="cd">${Math.max(0,Math.ceil(cd()))}</div><p class="mute c">The village learns its fate…</p></div>`+prog()}
+function voting(){if(room.reveal_at)return countdownView();return votingBase()+prog()}
+function votingBase(){
+ const a=me()?.alive;
+ if(!a)return card("👁️","Watching the vote","You are out of the game.")+timer();
+ if(voted[code+room.round])return card("✅","Vote sealed","Votes stay secret until voting closes.")+timer();
+ return`<div class="panel"><h2>Who is the Mafia?</h2><p class="mute">Tap a player, then confirm. You can only vote once.</p><div class="grid">${players.filter(p=>p.alive&&p.uid!==U).map(pc).join("")}<button class="pc ${sel==="skip"?"sel":""}" onclick="pick('skip')"><span class="av" style="background:#333">⏭</span><b>Skip vote</b></button></div>
+ <button class="big" ${sel?"":"disabled"} onclick="vt()">${sel==="skip"?"Confirm: skip vote":"Confirm vote"}</button></div>`+timer();
+}
+async function vt(){if(!sel)return;const t=sel==="skip"?null:sel;if(await call("submit_vote",{c:code,t})){voted[code+room.round]=true;sel=null;await refresh();render()}}
+function over(){
+ const w=room.winner,out=logs.filter(l=>["voted_out","tie"].includes(l.kind));
+ return`<h1 class="c">${esc(narr({kind:"win",data:{winner:w}}))}</h1>
+ <div class="panel"><h2>Roles revealed</h2>${players.map(p=>{const r=ROLES[secrets.find(s=>s.uid===p.uid)?.role];return`<p class="${p.alive?"":"x"}">${r?r[2]:"❔"} ${esc(p.name)} <span class="mute">${r?r[0]:"?"}</span></p>`}).join("")}</div>
+ <div class="panel"><h2>Voting history</h2>${out.map(l=>`<p class="small">Day ${l.round}: ${esc(narr(l))}</p>`).join("")||'<p class="mute">No votes were held.</p>'}</div>
+ <div class="panel"><h2>Game log</h2><ol class="log small">${logs.map(l=>`<li>${esc(narr(l))}</li>`).join("")}</ol></div>
+ ${isHost()?`<button class="big" onclick="rematch()">Rematch (same room)</button>`:`<p class="mute c">Waiting for the host to start a rematch…</p>`}<button class="ghost" onclick="leave()">Leave room</button>`;
+}
+function renderChat(){
+ const w=$("chatwrap"),ph=room?.phase,R=myRole(),a=me()?.alive;
+ const on=room&&a&&((ph==="day"&&tab==="chat")||(ph==="night"&&R==="mafia"&&intro[code]!==false&&!(room.round===1&&!intro[code])));
+ if(!on){w.className="hide";chKey="";return}
+ const chans=ph==="night"?[["mafia","Mafia only"]]:R==="mafia"?[["day","Village"],["mafia","Mafia only"]]:[["day","Village"]],k=ph+(R==="mafia");
+ if(chKey!==k){chKey=k;w.className="panel";w.innerHTML=`<h2 id="ct"></h2><ul class="msgs" id="msgs"></ul>${chans.length>1?`<select id="cch" onchange="renderChat()">${chans.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("")}</select>`:`<input type="hidden" id="cch" value="${chans[0][0]}">`}<input type="text" id="cin" maxlength="300" placeholder="Say something…" enterkeyhint="send" onkeydown="if(event.key==='Enter')sendMsg()"><button class="big" onclick="sendMsg()">Send</button>`}
+ const ch=$("cch").value;$("ct").textContent=ch==="mafia"?"🔪 Private Mafia chat":"💬 Village discussion";
+ const m=$("msgs"),end=m.scrollTop+m.clientHeight>=m.scrollHeight-24;
+ m.innerHTML=chats.filter(c=>c.channel===ch).map(c=>`<li><b>${esc(c.name)}:</b> ${esc(c.body)}</li>`).join("")||'<li class="mute">No messages yet.</li>';
+ if(end)m.scrollTop=m.scrollHeight;
+}
+async function sendMsg(){const i=$("cin"),b=i.value.trim();if(!b)return;if(await call("send_chat",{c:code,ch:$("cch").value,b})){i.value="";refresh()}}
+async function cf(k,v){cfgD[k]=v;await call("update_cfg",{c:code,p_cfg:cfgD})}
+const go=()=>call("start_game",{c:code}).then(refresh);
+const rm=u=>call("remove_player",{c:code,u}).then(refresh);
+const skip=()=>call("host_skip",{c:code}).then(refresh);
+const rematch=()=>call("rematch",{c:code}).then(refresh);
+const addBot=()=>call("add_bot",{c:code}).then(refresh);
+async function fillBots(){for(let n=players.length;n<5;n++)await call("add_bot",{c:code});refresh()}
+boot();
+</script>
+<script>
+/* ===== v2 layer: cards, trial + verdict, round table, host panel. Later declarations replace the earlier functions of the same name. ===== */
+const RK=["trial","eliminated","spared","no_trial"],HK=["start","night","day","voting","trial","defense","verdict_open","eliminated","spared","no_trial","death","no_death","saved","win"],TBL=["night","day","voting","defense","verdict"];
+const tot=d=>d.totals&&d.totals.length?" Votes: "+d.totals.map(t=>`${t.name} ${t.n}`).join(", ")+(d.skipped?`, skipped ${d.skipped}`:"")+".":(d.skipped?` Skipped ${d.skipped}.`:"");
+let verdictDone={},lastRU=null,lastIdx=-1,tKey="",hostId=0;
+const myCard=()=>secrets.find(s=>s.uid===U)?.card;
+function cardHTML(cd){if(!cd)return"";const j=cd==="JOKER",red=/[♥♦]/.test(cd);return`<div class="pcard ${red?"red":""}">${j?'<span class="pj">🃏</span><b>JOKER</b>':`<b>${esc(cd.slice(0,-1))}</b><span>${esc(cd.slice(-1))}</span>`}</div>`}
+function roleCard(R){const r=ROLES[R]||ROLES.villager;return`<div class="panel role ${r[1]}"><div class="c">${cardHTML(myCard())}</div><h2 class="c">You are the ${r[0]}</h2><p>${r[3]}</p>${R==="mafia"?`<p><b>Your team:</b> ${mates.filter(m=>m.uid!==U).map(m=>esc(m.name)).join(", ")||"you work alone"}</p>`:""}</div>`}
+/* result window: shown while the server's shared result_until is in the future */
+function rev(){if(!room||!room.result_until||!["night","over","defense","verdict"].includes(room.phase))return null;const l=[...logs].reverse().find(x=>RK.includes(x.kind));return l&&revLeft()>0?l:null}
+function canPoke(){if(!room||["lobby","over"].includes(room.phase))return false;if(room.phase==="voting"&&room.reveal_at)return cd()<=0;const r=rem();if(r<=0)return true;const p=room.phase;if(p==="day"||p==="defense")return false;return dur()-r>=Math.min(p==="night"?20:p==="verdict"?8:12,dur()*.4)}
+async function refreshOnce(){
+ if(!await reload()||!room)return;
+ if(room.result_until&&room.result_until!==lastRU){lastRU=room.result_until;if(prev!==null){liveRev=true;revFirst=Date.now()}}
+ if(prev!==null&&room.phase!==prev){if(room.phase==="over")vAnim=true;sel=null;tab="report";window.scrollTo(0,0);if(room.phase==="night"||room.phase==="day"){if(rev())pendingCine=tid();else cine(room.phase)}}
+ if(room.trial_idx!==lastIdx){lastIdx=room.trial_idx;sel=null}
+ if(room.phase==="lobby"){acted={};voted={};intro={};verdictDone={};liveRev=false;lastRU=null;clearTimeout(revT);revT=null;pendingCine=null;resId=null}
+ prev=room.phase;
+ const key=[room.phase,room.round,room.winner,room.votes_in,room.reveal_at,room.trial_idx,(room.accused||[]).join(),players.map(p=>p.uid+p.alive+p.connected+p.voted).join(),logs.length,res.length,secrets.length,mates.length].join("|");
+ if(key!==lastKey){lastKey=key;render()}else{renderChat();renderInv()}
+}
+function narr(l){const T=tone(),d=l.data||{},R=x=>x?` They were the ${ROLES[x][0]}.`:"",N=a=>(a||[]).join(" and ");
+ return({start:()=>T.start,night:()=>`Night ${l.round}. ${T.night}`,day:()=>`Day ${l.round}. ${T.day}`,death:()=>T.dead(d.name)+R(d.role),no_death:()=>T.none,saved:()=>T.saved,voting:()=>"Voting is now open.",
+ no_trial:()=>"Voting has ended. Nobody received a vote, so no one goes on trial."+tot(d),
+ trial:()=>`Voting has ended. ${N(d.names)} ${d.names&&d.names.length>1?"are":"is"} on trial.`+tot(d),
+ defense:()=>`${d.name}, the floor is yours.${d.of>1?` Defense ${d.idx+1} of ${d.of}.`:""} Defend yourself.`,
+ verdict_open:()=>`The defense has ended. The verdict on ${d.name} is being decided.`,
+ eliminated:()=>`${d.name} has been eliminated.`+R(d.role)+` (Eliminate ${d.elim}, Spare ${d.spare})`,
+ spared:()=>`${d.name} has been spared. (Eliminate ${d.elim}, Spare ${d.spare})`,
+ win:()=>({village:"The villagers have won.",mafia:"The Mafia has won.",jester:"The Jester has won."})[d.winner],
+ voted_out:()=>T.vote(d.name)+R(d.role),tie:()=>T.tie})[l.kind]?.()||""}
+function resultView(l){const d=l.data||{},k=l.kind;
+ const ps=Array.from({length:14},(_,i)=>`<i style="left:${(i*37+5)%100}%;animation-delay:${(i%7)*.7}s"></i>`).join("");
+ let big,sub,extra="";
+ if(k==="trial"){big=esc((d.names||[]).join(" & "));sub=(d.names||[]).length>1?"are on trial":"is on trial";extra=`<p class="small mute c">${esc(tot(d).trim())}</p>`}
+ else if(k==="eliminated"){big=esc(d.name);sub="was eliminated";extra=(d.role?`<p class="rvr c">${ROLES[d.role][2]} They were the ${ROLES[d.role][0]}</p>`:"")+`<p class="small mute c">Eliminate ${d.elim} · Spare ${d.spare}</p>`}
+ else if(k==="spared"){big=esc(d.name);sub="has been spared";extra=`<p class="small mute c">Eliminate ${d.elim} · Spare ${d.spare}</p>`}
+ else{big="No one";sub="Nobody received votes. No trial.";extra=`<p class="small mute c">${esc(tot(d).trim())}</p>`}
+ return`<div class="rv"><div class="ptc">${ps}</div><p class="mute c rvk">${k==="trial"||k==="no_trial"?"THE VOTING HAS ENDED":"THE VERDICT"}</p><div class="rvn">${big}</div><h2 class="c">${sub}</h2>${extra}</div>`}
+function lobby(){
+ const h=isHost(),c=cfgD,link=location.origin+location.pathname+"?room="+code,n=players.length,mx=Math.max(1,Math.floor((n-1)/2)),auto=Math.max(1,Math.floor(n/4)),mv=+c.mafia||auto,bad=mv>mx;
+ const sel2=(k,l,o)=>`<label>${l}<select onchange="cf('${k}',+this.value)">${o.map(x=>`<option ${+c[k]===x||(!c[k]&&x===o[1])?"selected":""}>${x}</option>`).join("")}</select></label>`;
+ return`<h1 class="c">Lobby</h1><p class="mute c">Share this code or QR code. Everyone joins on their own device.</p>
+ <div class="code">${esc(code)}</div><div id="qr" style="display:flex;justify-content:center;margin:10px 0"></div>
+ <button class="ghost" onclick="share()">Share invite link</button>
+ <div class="panel"><h2>Players (${n}/25)</h2>${players.map(p=>`<p>${esc(p.name)}${p.uid===room.host?" 👑":""}${p.is_bot?" 🤖":""} <span class="off">${p.connected?"":"offline"}</span>${h&&p.uid!==U?` <button class="ib" onclick="rm('${p.uid}')">Remove</button>`:""}</p>`).join("")}
+ ${h?`<button class="ghost" onclick="addBot()" ${n>=25?"disabled":""}>Add bot</button><button class="ghost" onclick="fillBots()" ${n>=5?"disabled":""}>Fill to 5 with bots</button>`:""}</div>
+ <div class="panel"><h2>🃏 Mafia: ${bad?"?":mv} of ${n} players</h2><p class="mute small">Cards: KING = Sheriff, ACE = Angel, JOKER = Mafia, any other card = Villager.</p>
+ ${h?`<label>Mafia players (1 to ${mx})<select onchange="cf('mafia',+this.value)">${Array.from({length:mx},(_,i)=>i+1).map(x=>`<option ${x===mv?"selected":""}>${x}</option>`).join("")}</select></label>${bad?`<p class="err">Too many Mafia for ${n} players. Pick ${mx} or fewer.</p>`:""}`:""}</div>
+ ${h?`<div class="panel"><h2>Rules</h2>
+ <label class="row"><input type="checkbox" ${c.det?"checked":""} onchange="cf('det',this.checked)"> Sheriff (King)</label>
+ <label class="row"><input type="checkbox" ${c.doc?"checked":""} onchange="cf('doc',this.checked)"> Angel (Ace)</label>
+ <label class="row"><input type="checkbox" ${c.jes?"checked":""} onchange="cf('jes',this.checked)"> Jester (7+ players)</label>
+ <label class="row"><input type="checkbox" ${c.reveal?"checked":""} onchange="cf('reveal',this.checked)"> Reveal roles of the eliminated</label>
+ <label>Narrator<select onchange="cf('tone',this.value)">${["dramatic","horror","funny"].map(t=>`<option ${c.tone===t?"selected":""}>${t}</option>`).join("")}</select></label>
+ ${[["night","Night timer (seconds)",[30,60,90]],["disc","Discussion timer (seconds)",[60,120,180,300]],["vote","Voting timer (seconds)",[30,45,90]],["defense","Defense timer per accused (seconds)",[20,30,60]],["verdict","Verdict timer (seconds)",[15,20,30]]].map(([k,l,o])=>`<label>${l}<select onchange="cf('${k}',+this.value)">${o.map(x=>`<option ${(c[k]||{night:60,disc:120,vote:45,defense:30,verdict:20}[k])===x?"selected":""}>${x}</option>`).join("")}</select></label>`).join("")}
+ <p class="mute small">Verdict rule: a trial ends in elimination only if ELIMINATE votes are strictly more than SPARE votes. Abstentions are ignored. Equal votes spare the accused. The accused cannot vote on their own verdict.</p></div>
+ <button class="big" onclick="go()" ${n<5||bad?"disabled":""}>${n<5?`Need ${5-n} more player${5-n>1?"s":""}`:bad?"Fix the Mafia count":"Start game"}</button>`:`<div class="panel ok"><div class="spin" style="margin:10px auto"></div><p class="mute">Waiting for the host to start…</p></div>`}
+ <div class="actions"><button class="ghost" onclick="leave()">Leave</button></div>`;
+}
+function voting(){if(me()?.voted)voted[code+room.round]=true;if(room.reveal_at)return countdownView();return votingBase()+prog()}
+function accusedNow(){const a=(room.accused||[])[room.trial_idx];return{u:a,name:pname(a),of:(room.accused||[]).length,i:room.trial_idx}}
+function defense(){const a=accusedNow();return`<div class="trial"><div class="th">⚖️ <b>${esc(a.name)}</b> is on trial</div><div class="ts">${a.of>1?`Defense ${a.i+1} of ${a.of} · `:""}${a.u===U?"Speak in your defense using the chat 💬":"Listen to the defense. Chat 💬 is open"}</div></div>`}
+function verdict(){const a=accusedNow(),alive=me()?.alive,el=players.filter(p=>p.alive&&p.uid!==a.u),sent=el.filter(p=>p.voted).length;
+ const head=`<div class="trial"><div class="th">⚖️ Verdict on <b>${esc(a.name)}</b></div><div class="ts">${a.of>1?`Verdict ${a.i+1} of ${a.of} · `:""}ELIMINATE needs more votes than SPARE</div></div>`,prog=`<p class="vp c">Verdicts submitted: <b>${sent}/${el.length}</b></p>`,note=t=>`<p class="mute c small">${t}</p>`;
+ if(!alive)return head+note("You are out of the game. You can watch but not vote.")+prog;
+ if(a.u===U)return head+note("You are on trial. Wait for the verdict.")+prog;
+ if(me()?.voted||verdictDone[code+room.round+a.i])return head+note("✅ Verdict sealed. Votes stay secret.")+prog;
+ return head+`<div class="vch"><button class="big vel ${sel==="e"?"on":""}" onclick="pick('e')">ELIMINATE</button><button class="big vsp ${sel==="s"?"on":""}" onclick="pick('s')">SPARE</button></div><button class="big" ${sel?"":"disabled"} onclick="vd()">Confirm verdict</button>`+prog}
+async function vd(){if(!sel)return;const e=sel==="e",k=code+room.round+room.trial_idx;if(await call("submit_verdict",{c:code,e})){verdictDone[k]=true;sel=null;await refresh();render()}}
+function renderChat(){
+ const w=$("chatwrap"),ph=room?.phase,R=myRole(),a=me()?.alive;
+ const on=room&&a&&((ph==="day"&&tab==="chat")||ph==="defense"||ph==="verdict"||(ph==="night"&&R==="mafia"&&!(room.round===1&&!intro[code])));
+ if(!on){w.className="hide";chKey="";return}
+ const chans=ph==="night"?[["mafia","Mafia only"]]:R==="mafia"?[["day","Village"],["mafia","Mafia only"]]:[["day","Village"]],k=ph+(R==="mafia");
+ if(chKey!==k){chKey=k;w.className="panel";w.innerHTML=`<h2 id="ct"></h2><ul class="msgs" id="msgs"></ul>${chans.length>1?`<select id="cch" onchange="renderChat()">${chans.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("")}</select>`:`<input type="hidden" id="cch" value="${chans[0][0]}">`}<input type="text" id="cin" maxlength="300" placeholder="Say something…" enterkeyhint="send" onkeydown="if(event.key==='Enter')sendMsg()"><button class="big" onclick="sendMsg()">Send</button>`}
+ const ch=$("cch").value;$("ct").textContent=ch==="mafia"?"🔪 Private Mafia chat":ph==="defense"?"💬 Defense":"💬 Village discussion";
+ const m=$("msgs"),end=m.scrollTop+m.clientHeight>=m.scrollHeight-24;
+ m.innerHTML=chats.filter(c=>c.channel===ch).map(c=>`<li><b>${esc(c.name)}:</b> ${esc(c.body)}</li>`).join("")||'<li class="mute">No messages yet.</li>';
+ if(end)m.scrollTop=m.scrollHeight;
+}
+/* Round table: seats are built once per set of players; later updates only touch changed classes/text. */
+function renderTable(){
+ const el=$("tbl"),ph=room.phase;
+ if(!TBL.includes(ph)){el.className="hide";return}
+ el.className="tbl";
+ const key=players.map(p=>p.uid+"|"+p.name).join(",");
+ if(key!==tKey){tKey=key;const n=players.length;el.style.setProperty("--sz",Math.max(11,Math.min(22,170/n))+"%");el.style.maxWidth=(n<=8?200:n<=14?256:320)+"px";
+  el.innerHTML='<div class="felt"></div><div class="tctr" id="tctr"></div>'+players.map((p,i)=>{const t=2*Math.PI*i/n-Math.PI/2;return`<div class="seat" data-u="${p.uid}" style="left:${(50+38*Math.cos(t)).toFixed(1)}%;top:${(50+38*Math.sin(t)).toFixed(1)}%" onclick="seatTap('${p.uid}')"><div class="sa" style="background:hsl(${hue(p.name)} 45% 32%)">${esc((p.name[0]||"?").toUpperCase())}</div><div class="sn">${esc(p.name)}</div><div class="ss"></div></div>`}).join("")}
+ const acc=room.accused||[],trial=ph==="defense"||ph==="verdict",vph=ph==="voting"||ph==="verdict",ctr=$("tctr"),ic={night:"🌙",day:"☀️",voting:"🗳️",defense:"⚖️",verdict:"⚖️"}[ph];
+ if(ctr&&ctr.textContent!==ic)ctr.textContent=ic;
+ for(const p of players){const s=el.querySelector(`[data-u="${p.uid}"]`);if(!s)continue;
+  const ai=acc.indexOf(p.uid),cur=trial&&ai===room.trial_idx,wait=trial&&ai>room.trial_idx,past=trial&&ai>=0&&ai<room.trial_idx;
+  const cls="seat"+(p.uid===U?" me":"")+(p.alive?"":" dead")+(cur?" acc":wait?" wait":"")+(sel===p.uid?" sel":"")+(p.connected||p.is_bot?"":" off");
+  if(s.className!==cls)s.className=cls;
+  const t=!p.alive?"DEAD":cur?"ON TRIAL":wait?"AWAITING TRIAL":past?(ph==="verdict"?"SPARED":"DEFENDED"):vph&&p.voted?"✓ VOTED":p.uid===U?"YOU":"",st=s.lastChild;if(st.textContent!==t)st.textContent=t}
+}
+function seatTap(u){if($("screen").querySelector(`[onclick="pick('${u}')"]`))pick(u)}
+/* Host panel: text comes from the newest log row, so duplicate realtime events can never repeat an announcement. */
+function renderHost(){
+ const el=$("host");if(!TBL.includes(room.phase)){el.className="hide";return}
+ const l=[...logs].reverse().find(x=>HK.includes(x.kind));if(!l){el.className="hide";return}
+ if(hostId!==l.id){hostId=l.id;el.className="hostp flash";el.innerHTML=`<small>HOST</small><p>${esc(narr(l))}</p>`}else if(el.className==="hide")el.className="hostp"
+}
+function render(){
+ if(!room)return;const ph=room.phase;document.body.dataset.phase=ph;
+ const gid=logs[0]?.id;if(gid){if(intro[code]===undefined&&ld("mafia_intro_"+gid))intro[code]=true;if(intro[code])sv("mafia_intro_"+gid,"1")}
+ $("hd").innerHTML=head();
+ const cur=ph==="defense"||ph==="verdict"?"trial":ph;
+ const ORD=["night","day","voting","trial"],ci=ORD.indexOf(cur);
+ $("steps").innerHTML=TBL.includes(ph)?[["night","Night "+room.round],["day","Day"],["voting","Vote"],["trial","Trial"]].map((x,i)=>`<span class="${i<ci?"done":i===ci?"on":"up"}">${i<ci?"✓ ":""}${x[1]}</span>`).join(""):"";document.body.classList.toggle("play",TBL.includes(ph));
+ $("tmr").className=TBL.includes(ph)&&!room.reveal_at&&room.phase_ends?"tmr":"hide";$("rbadge").innerHTML=badge();tickTimer();
+ const rl=rev();
+ if(ph==="over"&&!rl){$("tbl").className="hide";$("host").className="hide";showVictory();renderChat();return}
+ hideVictory();renderTable();renderHost();
+ if(rl&&resId===rl.id){armReveal();return}
+ resId=rl?rl.id:null;
+ $("screen").innerHTML=rl?resultView(rl):({lobby,night,day,voting,defense,verdict,over})[ph]();armReveal();
+ if(ph==="lobby")qr();
+ renderChat();tickTimer();renderInv();
+}
+
+/* ===== floating chat: one overlay, same chat table / same send_chat RPC / same realtime refresh as before ===== */
+let chatOpen=false,chatSeen=null,chatPrev=null,chBuilt=false,chOpts="",chSig="",chJust=false;
+const lastOther=()=>chats.filter(c=>c.uid!==U).reduce((m,c)=>Math.max(m,c.id),0);
+function chatAvail(){if(!room)return false;const p=room.phase;return["day","voting","defense","verdict"].includes(p)||(p==="night"&&myRole()==="mafia")}
+function chatChans(){const p=room.phase,R=myRole();return p==="night"?[["mafia","Mafia only"]]:R==="mafia"?[["day","Village"],["mafia","Mafia only"]]:[["day","Village"]]}
+function toggleChat(v){chatOpen=v===undefined?!chatOpen:v;document.body.classList.toggle("chatopen",chatOpen);$("chatov").classList.toggle("open",chatOpen);const b=$("chatbtn");b.classList.toggle("on",chatOpen);b.setAttribute("aria-expanded",chatOpen);
+ if(chatOpen){chJust=true;chSig="";renderChat();if(window.matchMedia&&matchMedia("(pointer:fine)").matches){const i=$("cin");i&&i.focus()}}}
+function day(){const t=(k,l)=>`<button class="${tab===k?"on":""}" onclick="tab='${k}';render()">${l}</button>`;
+ return`<div class="tabs">${t("report","Report")}${t("players","Players")}</div>`+(tab==="players"?roster():report()+`<p class="mute c">Voting opens when the timer ends.</p>`+(isHost()?`<button class="ghost" onclick="skip()">Skip to voting</button>`:""))}
+function renderChat(){
+ const btn=$("chatbtn"),ov=$("chatov");
+ if(!room||!chatAvail()){btn.classList.add("hide");if(chatOpen)toggleChat(false);return}
+ btn.classList.remove("hide");
+ const ch=chatChans(),key=ch.map(x=>x[0]).join();
+ if(!chBuilt){chBuilt=true;ov.innerHTML=`<div class="chp" role="dialog" aria-label="Chat"><div class="chh"><div><b id="ct">Chat</b><small id="chon"></small></div><button class="chx" onclick="toggleChat(false)" aria-label="Close chat">✕</button></div><ul class="msgs" id="msgs"></ul><select id="cch" onchange="chSig='';renderChat()"></select><div class="chi"><input type="text" id="cin" maxlength="300" placeholder="Type a message…" enterkeyhint="send" autocomplete="off" onkeydown="if(event.key==='Enter')sendMsg()"><button class="chs" onclick="sendMsg()" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></div></div>`}
+ if(chOpts!==key){chOpts=key;const sel=$("cch"),cur=sel.value;sel.innerHTML=ch.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("");sel.value=ch.some(c=>c[0]===cur)?cur:ch[0][0];sel.className=ch.length>1?"":"hide"}
+ const last=lastOther();if(chatSeen===null)chatSeen=last;if(chatOpen)chatSeen=last;
+ $("chatdot").className=!chatOpen&&last>chatSeen?"dot on":"dot";
+ if(chatPrev!==null&&last>chatPrev&&!chatOpen){btn.classList.remove("ping");void btn.offsetWidth;btn.classList.add("ping")}chatPrev=last;
+ if(!chatOpen)return;
+ const c=$("cch").value,alive=me()?.alive,sig=c+"|"+chats.length+"|"+(chats.length?chats[chats.length-1].id:0)+"|"+alive;
+ $("ct").textContent=c==="mafia"?"🔪 Mafia chat":"💬 Village chat";
+ $("chon").textContent="● "+players.filter(p=>p.connected||p.is_bot).length+" online";
+ const inp=$("cin");inp.disabled=!alive;inp.placeholder=alive?"Type a message…":"You are out of the game";
+ if(sig===chSig)return;chSig=sig;
+ const m=$("msgs"),end=chJust||m.scrollTop+m.clientHeight>=m.scrollHeight-24;chJust=false;
+ m.innerHTML=chats.filter(x=>x.channel===c).map(x=>{const mine=x.uid===U,t=new Date(x.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return`<li class="m ${mine?"me":""}">${mine?"":`<b>${esc(x.name)}</b>`}<span>${esc(x.body)}</span><time>${t}</time></li>`}).join("")||'<li class="mute c">No messages yet.</li>';
+ if(end)m.scrollTop=m.scrollHeight;
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&chatOpen)toggleChat(false)});
+if(window.visualViewport){const vv=window.visualViewport,f=()=>{const st=document.documentElement.style;st.setProperty("--vh",vv.height+"px");st.setProperty("--vt",vv.offsetTop+"px")};vv.addEventListener("resize",f);vv.addEventListener("scroll",f);f()}
+function badge(){const R=myRole();if(!R||!TBL.includes(room.phase))return"";const r=ROLES[R];return`<span class="rb" style="--c:${RC[R]||"#aaa"}" title="Your role (private)">${r[2]} ${r[0]}</span>`}
+</script>
+</body></html>
