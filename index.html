@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0a10"><title>Mafia Online</title>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -117,7 +117,7 @@ header{flex-wrap:wrap}.chip{padding:5px 10px;font-size:.75rem}.ib{padding:0 12px
 #chatbtn:hover{background:#d4b06a22}#chatbtn.on{background:#d4b06a33;border-color:var(--gold)}#chatbtn svg{width:22px;height:22px}
 #chatbtn .dot{position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#ff4b57;border:2px solid #17141f;display:none}#chatbtn .dot.on{display:block}
 #chatbtn.ping{animation:chping .6s ease-out 1}@keyframes chping{0%{transform:scale(1)}30%{transform:scale(1.18) rotate(-8deg)}60%{transform:scale(1.08) rotate(6deg)}100%{transform:scale(1)}}
-#chatov{position:fixed;left:0;right:0;top:0;height:var(--vh,100%);z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(5,4,10,.55);visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s}
+#chatov{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(5,4,10,.55);visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s}
 #chatov.open{visibility:visible;opacity:1}
 @supports((backdrop-filter:blur(4px)) or (-webkit-backdrop-filter:blur(4px))){#chatov.open{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:rgba(5,4,10,.4)}}
 .chp{display:flex;flex-direction:column;width:100%;max-width:440px;height:min(70vh,520px);max-height:100%;background:rgba(23,20,31,.95);border:1px solid #d4b06a80;border-radius:20px;box-shadow:0 12px 40px #000a;transform:translateY(14px) scale(.98);transition:transform .22s ease-out;overflow:hidden}
@@ -125,11 +125,14 @@ header{flex-wrap:wrap}.chip{padding:5px 10px;font-size:.75rem}.ib{padding:0 12px
 @media(min-width:700px){#chatov{align-items:flex-start;justify-content:flex-end;padding-top:70px}}
 .chh{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line)}.chh b{font-size:1.05rem}.chh small{display:block;color:var(--good);font-size:.75rem}
 .chx{background:transparent;border:0;min-width:44px;min-height:44px;color:var(--mute);font-size:1.1rem;padding:0}.chx:hover{background:transparent;color:var(--ink)}
-.chp .msgs{flex:1;max-height:none;padding:10px 14px;margin:0}
-.m{display:flex;flex-direction:column;align-items:flex-start;margin:6px 0}.m.me{align-items:flex-end}
-.m b{font-size:.75rem;color:var(--gold)}.m span{background:#ffffff12;border-radius:14px;padding:7px 12px;max-width:85%;word-break:break-word}.m.me span{background:#d4b06a2e}.m time{font-size:.65rem;color:var(--mute)}
-.chi{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}.chi input{flex:1;margin:0;border-radius:99px;min-width:0}
-.chs{flex:none;width:48px;min-height:48px;border-radius:50%;padding:0;display:grid;place-items:center}.chs svg{width:20px;height:20px}
+.chp .msgs{flex:1;min-height:0;max-height:none;padding:10px 14px;margin:0;overflow-x:hidden;overflow-y:auto}
+.m{display:flex;flex-direction:column;align-items:flex-start;margin:6px 0;min-width:0}.m.me{align-items:flex-end}
+.m b{font-size:.75rem;color:var(--gold)}.m span{background:#ffffff12;border-radius:14px;padding:7px 12px;max-width:85%;word-break:break-word;overflow-wrap:anywhere}.m.me span{background:#d4b06a2e}.m time{font-size:.65rem;color:var(--mute)}
+.chi{display:flex;align-items:center;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.chi input[type=text]{flex:1 1 auto;width:auto;min-width:0;height:48px;min-height:0;box-sizing:border-box;margin:0;padding:0 16px;font-size:16px;background:#100e15;border:1px solid var(--line);border-radius:14px;caret-color:var(--gold)}
+.chi input[type=text]::placeholder{color:#9a8f98;opacity:1}.chi input[type=text]:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px #d4b06a44}.chi input[type=text]:disabled{opacity:.6}
+.chi .chs{flex:0 0 auto;width:48px;height:48px;min-height:0;margin:0;padding:0;border:1px solid #d4b06a80;border-radius:14px;background:#d4b06a1f;color:var(--gold);display:grid;place-items:center;font-weight:400;transition:background .15s,transform .1s}
+.chi .chs:hover:not(:disabled){background:#d4b06a40}.chi .chs:active:not(:disabled){transform:scale(.94);background:#d4b06a55}.chi .chs svg{width:22px;height:22px}
 #chatov select{margin:6px 10px 0;width:auto}
 body.chatopen{overflow:hidden}
 @media(prefers-reduced-motion:reduce){#chatov,.chp{transition:none}#chatbtn.ping{animation:none}}
@@ -577,7 +580,7 @@ function renderChat(){
  if(!room||!chatAvail()){btn.classList.add("hide");if(chatOpen)toggleChat(false);return}
  btn.classList.remove("hide");
  const ch=chatChans(),key=ch.map(x=>x[0]).join();
- if(!chBuilt){chBuilt=true;ov.innerHTML=`<div class="chp" role="dialog" aria-label="Chat"><div class="chh"><div><b id="ct">Chat</b><small id="chon"></small></div><button class="chx" onclick="toggleChat(false)" aria-label="Close chat">✕</button></div><ul class="msgs" id="msgs"></ul><select id="cch" onchange="chSig='';renderChat()"></select><div class="chi"><input type="text" id="cin" maxlength="300" placeholder="Message…" enterkeyhint="send" autocomplete="off" onkeydown="if(event.key==='Enter')sendMsg()"><button class="big chs" onclick="sendMsg()" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></div></div>`}
+ if(!chBuilt){chBuilt=true;ov.innerHTML=`<div class="chp" role="dialog" aria-label="Chat"><div class="chh"><div><b id="ct">Chat</b><small id="chon"></small></div><button class="chx" onclick="toggleChat(false)" aria-label="Close chat">✕</button></div><ul class="msgs" id="msgs"></ul><select id="cch" onchange="chSig='';renderChat()"></select><div class="chi"><input type="text" id="cin" maxlength="300" placeholder="Type a message…" enterkeyhint="send" autocomplete="off" onkeydown="if(event.key==='Enter')sendMsg()"><button class="chs" onclick="sendMsg()" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg></button></div></div>`}
  if(chOpts!==key){chOpts=key;const sel=$("cch"),cur=sel.value;sel.innerHTML=ch.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("");sel.value=ch.some(c=>c[0]===cur)?cur:ch[0][0];sel.className=ch.length>1?"":"hide"}
  const last=lastOther();if(chatSeen===null)chatSeen=last;if(chatOpen)chatSeen=last;
  $("chatdot").className=!chatOpen&&last>chatSeen?"dot on":"dot";
@@ -586,13 +589,13 @@ function renderChat(){
  const c=$("cch").value,alive=me()?.alive,sig=c+"|"+chats.length+"|"+(chats.length?chats[chats.length-1].id:0)+"|"+alive;
  $("ct").textContent=c==="mafia"?"🔪 Mafia chat":"💬 Village chat";
  $("chon").textContent="● "+players.filter(p=>p.connected||p.is_bot).length+" online";
- const inp=$("cin");inp.disabled=!alive;inp.placeholder=alive?"Message…":"You are out of the game";
+ const inp=$("cin");inp.disabled=!alive;inp.placeholder=alive?"Type a message…":"You are out of the game";
  if(sig===chSig)return;chSig=sig;
  const m=$("msgs"),end=chJust||m.scrollTop+m.clientHeight>=m.scrollHeight-24;chJust=false;
  m.innerHTML=chats.filter(x=>x.channel===c).map(x=>{const mine=x.uid===U,t=new Date(x.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return`<li class="m ${mine?"me":""}">${mine?"":`<b>${esc(x.name)}</b>`}<span>${esc(x.body)}</span><time>${t}</time></li>`}).join("")||'<li class="mute c">No messages yet.</li>';
  if(end)m.scrollTop=m.scrollHeight;
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&chatOpen)toggleChat(false)});
-if(window.visualViewport){const vv=window.visualViewport,f=()=>document.documentElement.style.setProperty("--vh",vv.height+"px");vv.addEventListener("resize",f);f()}
+if(window.visualViewport){const vv=window.visualViewport,f=()=>{const st=document.documentElement.style;st.setProperty("--vh",vv.height+"px");st.setProperty("--vt",vv.offsetTop+"px")};vv.addEventListener("resize",f);vv.addEventListener("scroll",f);f()}
 </script>
 </body></html>
