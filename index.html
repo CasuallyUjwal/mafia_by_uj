@@ -198,8 +198,22 @@ label.row{display:flex;gap:12px;align-items:center;min-height:44px;margin:0;font
 @media(max-width:440px){.play .pc{justify-content:center;padding:4px 6px}.play .pc .av{display:none}.play .pc b{flex:0 1 auto;font-size:.9rem}}
 .panel{min-width:0}
 @media(max-width:340px){.rl{display:none}}
+.scanbtn{display:flex!important;align-items:center;justify-content:center;gap:10px;border-color:var(--line-gold)!important;color:var(--gold)!important}.scanbtn svg{width:20px;height:20px}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0 0;color:var(--ivory-3);font:500 12px var(--sans)}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+#scan{position:fixed;inset:0;z-index:130;display:flex;flex-direction:column;background:var(--obsidian);padding-top:env(safe-area-inset-top,0px)}
+.sct{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 8px 16px;border-bottom:1px solid var(--line)}.sct b{font:600 1.25rem var(--serif)}
+.scview{position:relative;flex:1;min-height:0;overflow:hidden;background:#0d0c0f;display:grid;place-items:center}
+.scview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}#scan.live .scview video{display:block}
+.scph{color:var(--gold);opacity:.35}.scph svg{width:84px;height:84px}#scan.live .scph{display:none}
+.scf{display:none;position:relative;width:min(70vw,280px);aspect-ratio:1;box-shadow:0 0 0 100vmax rgba(23,21,26,.66);border-radius:6px}#scan.live .scf{display:block}
+.scf i{position:absolute;width:28px;height:28px;border:3px solid var(--gold)}.scf i:nth-child(1){top:-2px;left:-2px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}.scf i:nth-child(2){top:-2px;right:-2px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+.scf i:nth-child(3){bottom:-2px;left:-2px;border-right:0;border-top:0;border-radius:0 0 0 8px}.scf i:nth-child(4){bottom:-2px;right:-2px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.scf u{position:absolute;left:8%;right:8%;top:0;height:1px;background:var(--gold);opacity:.7;animation:scl 2.2s ease-in-out infinite alternate}@keyframes scl{to{transform:translateY(min(66vw,262px))}}
+.scp{padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);border-top:1px solid var(--line);background:var(--obsidian)}.scp p{margin:0 0 8px;text-align:center;color:var(--ivory-2)}.scp .scm{color:var(--ivory);font-size:.95rem}
+.scp .scerr{color:var(--danger-text)}.scp .big,.scp .ghost{margin-top:8px}
+@media(prefers-reduced-motion:reduce){.scf u{animation:none;display:none}}
 </style></head><body data-phase="lobby">
-<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="inv" role="dialog" aria-label="Investigation result"></div><div id="chatov"></div><div id="vic" role="dialog" aria-label="Game over"></div>
+<div id="bar"></div><div id="err"></div><div id="cine" aria-live="assertive"></div><div id="inv" role="dialog" aria-label="Investigation result"></div><div id="chatov"></div><div id="scan" class="hide"></div><div id="vic" role="dialog" aria-label="Game over"></div>
 <div id="app"><div class="topbar"><header id="hd"></header><button id="chatbtn" class="hide" onclick="toggleChat()" aria-label="Chat" aria-expanded="false" title="Chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><i id="chatdot" class="dot"></i></button></div><div id="steps" class="steps"></div><div id="tmr" class="hide"><span id="rbadge"></span><div class="tm" id="t" role="timer" aria-live="off">--:--</div></div><div id="host" class="hide"></div><section id="tbl" class="hide" aria-label="Table"></section><main id="screen"><div class="spin" role="status" aria-label="Loading"></div></main><section id="chatwrap" class="hide"></section></div>
 <script>
 const show=m=>{const s=document.getElementById("screen");if(s&&s.querySelector(".spin")||!s.innerHTML.trim())s.innerHTML='<h1>Something went wrong</h1><p class="panel">'+String(m).replace(/</g,"&lt;")+'</p>'};
@@ -222,6 +236,7 @@ const IC={moon:SVGS('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"
  alert:SVGS('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.5"/>'),ballot:SVGS('<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M8 10V6.5l4-3 4 3V10M9.5 15l2 2 3.5-4"/>'),
  speaker:SVGS('<path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),mute:SVGS('<path d="M4 9.5v5h4l5 4v-13l-5 4zM17 9.5l5 5M22 9.5l-5 5"/>'),
  x:SVGS('<path d="M6 6l12 12M18 6L6 18"/>'),exit:SVGS('<path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9M15.5 8l4 4-4 4M19.5 12H9.5"/>')};
+IC.qr=SVGS('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3h-3z"/>');
 const ico=e=>({"💀":IC.cross,"☠️":IC.cross,"🌙":IC.moon,"🌅":IC.sun,"🛡️":IC.shield,"🔒":IC.lock,"✅":IC.check,"👁️":IC.eye,"⚖️":IC.scales}[e]||"");
 const RIS=p=>`<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const RI={spade:RIS("M12 2C9 7 4 9.5 4 13.5a4 4 0 0 0 6.5 3L9.5 21h5l-1-4.5A4 4 0 0 0 20 13.5C20 9.5 15 7 12 2z"),heart:RIS("M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"),diamond:RIS("M12 2l7 10-7 10-7-10z"),
@@ -260,8 +275,12 @@ function home(q){
  $("screen").innerHTML=`<div class="brand">${RI.spade}</div><h1 class="c" style="margin-top:12px">Mafia</h1><div class="rule"></div><p class="tagline c">A game of deception, played around one table.</p><p class="mute c small">Everyone plays on their own phone. Secrets stay on the server.</p>
  <div class="panel"><label>Your nickname<input type="text" id="nm" maxlength="16" autocomplete="nickname" value="${esc(ld("mafia_name")||"")}"></label>
  <button class="big" onclick="mk()">Create private room</button></div>
- <div class="panel"><label>Room code<input type="text" id="rc" maxlength="6" value="${esc(q||"")}" style="text-transform:uppercase;letter-spacing:.2em"></label>
+ <div class="panel"><h2>Join a room</h2>
+ <button class="ghost scanbtn" onclick="openScan()">${IC.qr}<span>Scan QR code</span></button>
+ <div class="or"><span>or enter the room code</span></div>
+ <label>Room code<input type="text" id="rc" maxlength="6" value="${esc(q||"")}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></label>
  <button class="ghost" onclick="jn()">Join room</button></div>`;
+ if(q)setTimeout(()=>deepCheck(q),0);
 }
 const nick=()=>{const n=$("nm").value.trim();if(!n){flash("Enter a nickname first.");return null}sv("mafia_name",n);return n};
 async function mk(){const n=nick();if(!n)return;const c=await call("create_room",{p_name:n,p_cfg:cfgD});if(c&&c!==true)enter(c)}
@@ -676,5 +695,76 @@ function renderChat(){
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&chatOpen)toggleChat(false)});
 if(window.visualViewport){const vv=window.visualViewport,f=()=>{const st=document.documentElement.style;st.setProperty("--vh",vv.height+"px");st.setProperty("--vt",vv.offsetTop+"px")};vv.addEventListener("resize",f);vv.addEventListener("scroll",f);f()}
 function badge(){const R=myRole();if(!R||!TBL.includes(room.phase))return"";const r=ROLES[R];return`<span class="rb" style="--c:${RC[R]||"#aaa"}" title="Your role (private)">${r[2]} ${r[0]}</span>`}
+
+/* ===== QR scanner: camera is requested ONLY after the player taps "Allow camera and scan" ===== */
+const scn={open:false,stream:null,timer:0,det:null,lib:null,busy:false,found:false,since:0,bad:0,hintT:0};
+const ROOM_MSG={not_found:"This room is no longer available.",full:"This room is full.",started:"This game has already started.",invalid:"Invalid QR code. Please scan a valid Mafia room QR code.",no_auth:"Sign-in did not complete. Reload the page and try again."};
+const NET_MSG="Could not reach the game server. Check your connection and try again.";
+function parseRoom(text){ // only links created by THIS game site are accepted; the server still validates the code
+ try{const u=new URL(String(text||"").trim());if(!/^https?:$/.test(u.protocol)||u.origin!==location.origin)return null;
+  let c=u.searchParams.get("room");if(!c){const m=u.pathname.match(/\/join\/([A-Za-z0-9]{6})\/?$/);c=m&&m[1]}
+  return c&&/^[A-Za-z0-9]{6}$/.test(c)?c.toUpperCase():null}catch(e){return null}}
+function camMsg(e){const n=e&&e.name||String(e);
+ if(n==="unsupported")return"This browser can’t open the camera here"+(window.isSecureContext?"":" (the camera needs a secure HTTPS connection)")+". Enter the room code manually.";
+ if(/NotAllowed|PermissionDenied|Security/.test(n))return"Camera permission was denied. Allow camera access in your browser settings or enter the room code manually.";
+ if(/NotFound|DevicesNotFound/.test(n))return"No camera was found on this device. Enter the room code manually.";
+ if(/NotReadable|TrackStart|Abort/.test(n))return"The camera is being used by another app. Close it and try again.";
+ if(n==="lib")return"The scanner could not load. Check your connection or enter the room code manually.";
+ return"The camera could not be started. Enter the room code manually."}
+function scnShell(){const el=$("scan");if(el.dataset.b)return;el.dataset.b=1;
+ el.innerHTML=`<div class="sct"><b>Scan room QR code</b><button class="ib" onclick="closeScan()" aria-label="Close scanner">${IC.x}</button></div>
+ <div class="scview"><video id="scv" playsinline muted autoplay></video><div class="scph">${IC.qr}</div><div class="scf" aria-hidden="true"><i></i><i></i><i></i><i></i><u></u></div></div><div class="scp" id="scp" aria-live="polite"></div>`}
+function scnSet(state,msg){const el=$("scan");el.className=state==="live"?"live":"";const p=$("scp"),man='<button class="ghost" onclick="closeScan(true)">Enter room code instead</button>';
+ if(state==="ask")p.innerHTML=`<p class="scm">Camera access is required to scan the room QR code and join your Mafia game. Your camera is used only for QR scanning.</p><p class="small mute">Nothing is recorded, stored or uploaded.</p><button class="big" onclick="startCam()">Allow camera and scan</button>${man}`;
+ else if(state==="starting")p.innerHTML='<p class="scm">Waiting for camera permission…</p>';
+ else if(state==="live")p.innerHTML=`<p class="scm">Position the room QR code inside the frame.</p><p class="small" id="scnhint">&nbsp;</p>${man}`;
+ else if(state==="checking")p.innerHTML='<p class="scm">Checking the room…</p>';
+ else if(state==="paused")p.innerHTML=`<p class="scm">The camera was paused because the page was hidden.</p><button class="big" onclick="startCam()">Resume scanning</button>${man}`;
+ else p.innerHTML=`<p class="scerr">${esc(msg)}</p><button class="big" onclick="${state==="retrycheck"?"recheck()":"startCam()"}">${state==="retrycheck"?"Try again":"Scan again"}</button>${man}`}
+function openScan(){scn.open=true;scn.found=false;scnShell();$("scan").classList.remove("hide");document.body.classList.add("chatopen");scnSet("ask")}
+function stopCam(){clearTimeout(scn.timer);clearTimeout(scn.hintT);scn.timer=0;scn.busy=false;
+ if(scn.stream){scn.stream.getTracks().forEach(t=>t.stop());scn.stream=null}const v=$("scv");if(v){try{v.pause()}catch(e){}v.srcObject=null}}
+function closeScan(manual){scn.open=false;stopCam();const el=$("scan");el.classList.add("hide");el.className="hide";document.body.classList.remove("chatopen");if(manual){const i=$("rc");i&&i.focus()}}
+async function startCam(){
+ if(!scn.open)return;stopCam();scn.found=false;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.isSecureContext)return scnSet("error",camMsg({name:"unsupported"}));
+ scnSet("starting");let st;
+ try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}})}
+ catch(e){if(/Overconstrained|ConstraintNotSatisfied/.test(e.name||"")){try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:true})}catch(e2){return scn.open&&scnSet("error",camMsg(e2))}}else return scn.open&&scnSet("error",camMsg(e))}
+ if(!scn.open){st.getTracks().forEach(t=>t.stop());return}      // closed while the permission prompt was open
+ scn.stream=st;const v=$("scv");v.srcObject=st;
+ try{await v.play()}catch(e){}
+ // pick the detector: the browser's native one if it can read QR codes, otherwise a small library loaded only now
+ if(!scn.det&&"BarcodeDetector" in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes("qr_code"))scn.det=new BarcodeDetector({formats:["qr_code"]})}catch(e){}}
+ if(!scn.det&&!window.jsQR){try{await new Promise((ok,no)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";x.onload=ok;x.onerror=no;document.head.appendChild(x)})}catch(e){stopCam();return scn.open&&scnSet("error",camMsg({name:"lib"}))}}
+ if(!scn.open||scn.stream!==st){return}
+ scnSet("live");scn.since=Date.now();scn.timer=setTimeout(scanTick,200);
+ scn.hintT=setTimeout(()=>{const h=$("scnhint");if(h&&!scn.found)h.textContent="No code found yet. Move closer, add light, or enter the code manually."},15000)}
+const scc=document.createElement("canvas"),sctx=scc.getContext("2d",{willReadFrequently:true});
+async function scanTick(){
+ if(!scn.open||!scn.stream||scn.found)return;
+ const v=$("scv");if(document.hidden||v.readyState<2||!v.videoWidth){scn.timer=setTimeout(scanTick,250);return}
+ const k=Math.min(1,480/v.videoWidth);scc.width=Math.round(v.videoWidth*k);scc.height=Math.round(v.videoHeight*k);sctx.drawImage(v,0,0,scc.width,scc.height);
+ let text=null;
+ try{if(scn.det){const r=await scn.det.detect(scc);if(r.length)text=r[0].rawValue}else if(window.jsQR){const d=sctx.getImageData(0,0,scc.width,scc.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:"dontInvert"});if(r)text=r.data}}catch(e){}
+ if(text!==null&&scn.open&&!scn.found)return onScanned(text);
+ scn.timer=setTimeout(scanTick,130)}
+function onScanned(text){
+ const c=parseRoom(text);
+ if(!c){const h=$("scnhint");if(h){h.className="small scerr";h.textContent=ROOM_MSG.invalid;clearTimeout(scn.bad);scn.bad=setTimeout(()=>{h.textContent="";h.className="small"},2500)}scn.timer=setTimeout(scanTick,900);return}
+ scn.found=true;stopCam();scn.code=c;scnSet("checking");recheck()}
+async function recheck(){
+ const c=scn.code;scnSet("checking");let r;
+ try{r=await SB.rpc("room_status",{c})}catch(e){r={error:e}}
+ if(!scn.open)return;
+ if(r.error)return scnSet("retrycheck",NET_MSG);
+ const st=r.data;
+ if(st==="ok"||st==="member"){closeScan();$("rc").value=c;if($("nm").value.trim())jn();else{flash("Room "+c+" found. Enter your nickname, then tap Join room.");$("nm").focus()}return}
+ scnSet("error",ROOM_MSG[st]||ROOM_MSG.invalid)}
+async function deepCheck(q){ // link opened from a QR scan with the phone's own camera app
+ const c=String(q||"").toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return;
+ try{const r=await SB.rpc("room_status",{c});if(!r.error&&ROOM_MSG[r.data]&&r.data!=="no_auth")flash(ROOM_MSG[r.data])}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&scn.open&&scn.stream){stopCam();scnSet("paused")}});
+addEventListener("pagehide",stopCam);
 </script>
 </body></html>
